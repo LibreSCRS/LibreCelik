@@ -10,6 +10,7 @@ EMRTDTextDocumentTests 11
 EuVrcTextDocumentTests 8
 FieldValueTests 12
 HealthTextDocumentTests 1
+ImageColorSpaceTests 7
 LibreCelik 1
 LibreCelikI18nFixtureSelfTest 7
 LibreCelikTests 36

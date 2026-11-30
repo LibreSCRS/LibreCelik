@@ -50,6 +50,11 @@ LibreCelik versioning follows [Semantic Versioning](https://semver.org/).
   a newly chosen language is kept only once the save has succeeded.
 - Guidance for a blocked PIN in the card's PIN list is shown in the selected
   language, as in the PIN dialog.
+- Built with Qt 6.11, LibreCelik no longer crashes at start on macOS 27.2, and
+  printing a card report no longer takes the same path: the application icon
+  and every image in a printout reach the system without an ICC colour profile
+  tag (Qt 6.11 releases the colour space built from that tag too early). The
+  pixels are converted to sRGB first, so the colours do not change.
 
 ### Changed
 

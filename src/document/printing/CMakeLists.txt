@@ -4,6 +4,7 @@
 add_library(LibreCelikPrinting STATIC
     textdocument.h
     textdocument.cpp
+    ${PROJECT_SOURCE_DIR}/src/utils/imageutils.h
     ${PROJECT_SOURCE_DIR}/src/utils/libreceliklog.h
     ${PROJECT_SOURCE_DIR}/src/utils/libreceliklog.cpp
 )

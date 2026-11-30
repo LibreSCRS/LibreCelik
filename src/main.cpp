@@ -4,11 +4,11 @@
 #include "librecelik.h"
 #include "config.h"
 #include "utils/libreceliklog.h"
+#include "utils/imageutils.h"
 #include "utils/singleinstance.h"
 
 #include <QApplication>
 #include <QGuiApplication>
-#include <QIcon>
 
 #include <cstdio>
 #include <string_view>
@@ -47,7 +47,7 @@ int main(int argc, char* argv[])
     // StartupWMClass covers X11 only; on Wayland the association is made by the
     // app id, which is exactly what this sets.
     QGuiApplication::setDesktopFileName(QStringLiteral("librecelik"));
-    a.setWindowIcon(QIcon(":/images/smartcard-id-512.png"));
+    a.setWindowIcon(librecelik::utils::untaggedIcon(QStringLiteral(":/images/smartcard-id-512.png")));
 
     qCInfo(lcGeneral) << "Starting LibreCelik - Version: " << LIBRECELIK_VERSION_FULL;
 

@@ -7,6 +7,15 @@
 #include <QTextDocument>
 #include <QCoreApplication>
 
+// The document every print report is laid out in. Each image it loads
+// (bundled or a data: URI from the card) comes back without a colour space
+// tag; see librecelik::utils::untaggedSrgb() for why printing needs that.
+class PrintTextDocument : public QTextDocument
+{
+protected:
+    QVariant loadResource(int type, const QUrl& name) override;
+};
+
 class TextDocument
 {
     Q_DECLARE_TR_FUNCTIONS(TextDocument)
@@ -15,7 +24,7 @@ public:
     void print(QPrinter* printer) const;
 
 protected:
-    QTextDocument document;
+    PrintTextDocument document;
 
     // Load an HTML template or CSS file from a Qt resource / filesystem path.
     static QString loadFile(const QString& path);

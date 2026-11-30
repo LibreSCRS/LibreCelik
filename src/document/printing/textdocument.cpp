@@ -3,9 +3,36 @@
 
 #include <QFile>
 #include <QFontDatabase>
+#include <QImage>
+#include <QPixmap>
+#include <utility>
+#include "utils/imageutils.h"
 #include "utils/libreceliklog.h"
 #include "textdocument.h"
 #include "config.h"
+
+QVariant PrintTextDocument::loadResource(int type, const QUrl& name)
+{
+    QVariant resource = QTextDocument::loadResource(type, name);
+    if (type != QTextDocument::ImageResource || !resource.isValid())
+        return resource;
+
+    QImage image;
+    if (resource.userType() == QMetaType::QImage)
+        image = resource.value<QImage>();
+    else if (resource.userType() == QMetaType::QPixmap)
+        image = resource.value<QPixmap>().toImage();
+    else if (resource.userType() == QMetaType::QByteArray)
+        image = QImage::fromData(resource.toByteArray());
+    if (image.isNull())
+        return resource;
+
+    image = librecelik::utils::untaggedSrgb(std::move(image));
+    // The base class has already cached the tagged image; an added resource
+    // is looked up first, so later lookups get this one.
+    addResource(type, name, image);
+    return image;
+}
 
 void TextDocument::print(QPrinter* printer) const
 {

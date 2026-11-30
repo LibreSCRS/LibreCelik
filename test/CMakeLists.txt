@@ -144,6 +144,24 @@ target_link_libraries(EuVrcTextDocumentTests
 set_target_properties(EuVrcTextDocumentTests PROPERTIES AUTOMOC ON)
 gtest_discover_tests(EuVrcTextDocumentTests PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
+add_executable(ImageColorSpaceTests
+    imagecolorspace_test.cpp
+    ${CMAKE_SOURCE_DIR}/resources/librecelik.qrc
+)
+target_include_directories(ImageColorSpaceTests PRIVATE
+    ${CMAKE_SOURCE_DIR}/src
+    ${CMAKE_SOURCE_DIR}/src/document/printing
+    ${PROJECT_BINARY_DIR}/../src
+)
+target_link_libraries(ImageColorSpaceTests
+    GTest::gtest
+    LibreCelikPrinting
+    Qt6::Widgets
+    Qt6::PrintSupport
+)
+set_target_properties(ImageColorSpaceTests PROPERTIES AUTOMOC ON)
+gtest_discover_tests(ImageColorSpaceTests PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
 add_executable(StringUtilsTests
     stringutils_test.cpp
 )

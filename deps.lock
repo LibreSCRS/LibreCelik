@@ -5,5 +5,5 @@
 # move a row with the tool, never by hand.
 #
 # <name>  <url>  <commit>
-LibreAgent       https://github.com/LibreSCRS/LibreAgent        06bee5159e9bc3653da3c8b87e09601864c7690f
-LibreLinux       https://github.com/LibreSCRS/LibreLinux        dc2856f1752cd1eb0bd6fd34fe2119f67c947d9e
+LibreAgent       https://github.com/LibreSCRS/LibreAgent        c2a536d985f0bfe4781d775949609b621085b791
+LibreLinux       https://github.com/LibreSCRS/LibreLinux        b0be48231202318257269b458a6fb4675b58d905

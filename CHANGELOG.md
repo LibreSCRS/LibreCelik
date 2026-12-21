@@ -35,6 +35,9 @@ LibreCelik versioning follows [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- A card that the agent is still recognising shows "Reading card" on its own
+  page instead of being called unrecognised; it is judged once, when the agent
+  has recognised it, and a refresh brings it along if that moment was missed.
 - Choosing another reader while a card is still being read no longer cancels
   that read: the card's page gets all of its data, photo included, and the
   status bar no longer says the operation was cancelled.

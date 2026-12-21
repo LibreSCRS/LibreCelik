@@ -44,6 +44,33 @@ bool FakeCardController::preReadUnlockRequired() const
     return scriptedUnlockRequired;
 }
 
+bool FakeCardController::isResolving() const
+{
+    return scriptedResolving;
+}
+
+void FakeCardController::endResolution()
+{
+    scriptedResolving = false;
+    lostResolutionEnd = false;
+    Q_EMIT resolutionEnded();
+}
+
+void FakeCardController::endResolutionUnannounced()
+{
+    scriptedResolving = false;
+    lostResolutionEnd = true;
+}
+
+void FakeCardController::announceLostResolutionEnd()
+{
+    if (!lostResolutionEnd) {
+        return;
+    }
+    lostResolutionEnd = false;
+    Q_EMIT resolutionEnded();
+}
+
 std::optional<QList<LibreSCRS::AgentClient::KeyInfo>> FakeCardController::keys() const
 {
     return scriptedKeys;

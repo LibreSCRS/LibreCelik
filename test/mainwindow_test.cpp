@@ -16,6 +16,7 @@
 #include "agent/agentgateway.h"
 #include "agent/agentstatewidget.h"
 #include "agent/cardretrypage.h"
+#include "agent/cardstatuspage.h"
 #include "certificate/certificateviewerdlg.h"
 #include "document/tokensection.h"
 #include "fake_gateway/fakeagentgateway.h"
@@ -615,4 +616,143 @@ TEST_F(MainWindowTest, TheUnreadableCardPageNamesTheReaderOnceTheReaderCatchesUp
     emit scripted->readersChanged();
 
     EXPECT_TRUE(readerLine->text().contains(QStringLiteral("Reader One"))) << readerLine->text().toStdString();
+}
+
+// --- a card the agent is still recognising --------------------------------
+//
+// The agent publishes a card as soon as it is inserted, before it knows which
+// driver serves it: until then the card has no capabilities, no unlock
+// question and no type, so judging it would call a perfectly readable card
+// unrecognised. The page waits instead, and judges once, when the controller
+// says the card is resolved.
+
+class CardPage : public OffscreenGuiTest
+{};
+
+namespace {
+
+/// A window whose one reader ("r1") holds card "c1", still being resolved.
+struct ResolvingCardWindow
+{
+    FakeAgentGateway* gateway = nullptr;
+    FakeCardController* controller = nullptr;
+    std::unique_ptr<LibreCelik> window;
+
+    ResolvingCardWindow()
+    {
+        auto owned = std::make_unique<FakeAgentGateway>();
+        gateway = owned.get();
+        gateway->scriptedPresence = PresenceState::Ready;
+        gateway->scriptedReaders = {{QStringLiteral("r1"), QStringLiteral("Reader"), true, QStringLiteral("c1")}};
+        controller = new FakeCardController(gateway);
+        controller->scriptedCardId = QStringLiteral("c1");
+        controller->scriptedReaderId = QStringLiteral("r1");
+        controller->scriptedAtr = QStringLiteral("3B818001808012");
+        controller->scriptedResolving = true; // and no capabilities yet
+        gateway->registerCardController(QStringLiteral("c1"), controller);
+        window = std::make_unique<LibreCelik>(std::move(owned));
+    }
+
+    /// The card turns out to be a PKI card with one certificate.
+    void scriptAPkiCard() const
+    {
+        controller->scriptedCaps = LibreSCRS::AgentClient::Cap::Pki;
+        LibreSCRS::AgentClient::CertificateInfo cert;
+        cert.id = QStringLiteral("cert-1");
+        cert.subject = QStringLiteral("CN=Holder");
+        controller->scriptedCerts = {cert};
+    }
+
+    [[nodiscard]] int selectorRows() const
+    {
+        auto* selector = window->findChild<QComboBox*>(QStringLiteral("readerComboBox"));
+        return selector != nullptr ? selector->count() : -1;
+    }
+
+    /// Whether the card's page still says it is being read. The page a
+    /// verdict replaces is deleted later, so the pending deletions run first.
+    [[nodiscard]] bool showsReading() const
+    {
+        settle();
+        for (const QLabel* label : window->findChildren<QLabel*>()) {
+            if (label->text() == QStringLiteral("lc-reading-card"))
+                return true;
+        }
+        return false;
+    }
+
+    /// How many times the card was judged readable: every judgment of a PKI
+    /// card asks for its certificates exactly once.
+    [[nodiscard]] qsizetype certificateRequests() const
+    {
+        return controller->callLog.count(QStringLiteral("requestCertificates"));
+    }
+};
+
+} // namespace
+
+TEST_F(CardPage, ResolvingCardShowsReadingAndCallsNothing)
+{
+    ResolvingCardWindow fixture;
+
+    EXPECT_EQ(fixture.selectorRows(), 1);
+    EXPECT_TRUE(fixture.showsReading());
+    EXPECT_EQ(fixture.window->findChild<librecelik::agent::CardStatusPage*>(), nullptr)
+        << "a card still being resolved was judged unrecognised";
+    EXPECT_TRUE(fixture.controller->callLog.isEmpty()) << fixture.controller->callLog.join(u',').toStdString();
+}
+
+TEST_F(CardPage, JudgesOnceAtResolved)
+{
+    ResolvingCardWindow fixture;
+    fixture.scriptAPkiCard();
+    fixture.controller->endResolution();
+
+    // Judged as what it is, on the page it already had.
+    EXPECT_EQ(fixture.selectorRows(), 1);
+    EXPECT_EQ(fixture.window->findChild<librecelik::agent::CardStatusPage*>(), nullptr);
+    EXPECT_EQ(fixture.certificateRequests(), 1) << fixture.controller->callLog.join(u',').toStdString();
+    // The card's read state survived the move: the certificates the read
+    // delivered reached the section.
+    auto* section = fixture.window->findChild<TokenSection*>();
+    ASSERT_NE(section, nullptr);
+    auto* tree = section->findChild<QTreeWidget*>();
+    ASSERT_NE(tree, nullptr);
+    EXPECT_EQ(tree->topLevelItem(0)->childCount(), 1);
+
+    // Later roster events for the same card do not judge it again.
+    emit fixture.gateway->cardChanged(QStringLiteral("c1"));
+    emit fixture.gateway->readersChanged();
+    EXPECT_EQ(fixture.selectorRows(), 1);
+    EXPECT_EQ(fixture.certificateRequests(), 1) << fixture.controller->callLog.join(u',').toStdString();
+}
+
+TEST_F(CardPage, UnmatchedCardAfterResolutionShowsNoDriverAsToday)
+{
+    ResolvingCardWindow fixture;
+    fixture.controller->endResolution(); // resolved, and still no capabilities
+
+    EXPECT_EQ(fixture.selectorRows(), 1);
+    EXPECT_NE(fixture.window->findChild<librecelik::agent::CardStatusPage*>(), nullptr);
+    EXPECT_FALSE(fixture.showsReading());
+    EXPECT_TRUE(fixture.controller->callLog.isEmpty()) << fixture.controller->callLog.join(u',').toStdString();
+}
+
+TEST_F(CardPage, RefreshAfterALostTransitionLeavesTheSpinner)
+{
+    ResolvingCardWindow fixture;
+    fixture.scriptAPkiCard();
+    // The end of resolution happened before the client listened for it.
+    fixture.controller->endResolutionUnannounced();
+    EXPECT_TRUE(fixture.showsReading());
+    EXPECT_EQ(fixture.certificateRequests(), 0);
+
+    // The holder's refresh: the re-discovery delivers what was lost.
+    fixture.gateway->refreshReconciles = true;
+    fixture.gateway->refresh();
+
+    EXPECT_FALSE(fixture.showsReading());
+    EXPECT_EQ(fixture.selectorRows(), 1);
+    EXPECT_EQ(fixture.certificateRequests(), 1) << fixture.controller->callLog.join(u',').toStdString();
+    EXPECT_NE(fixture.window->findChild<TokenSection*>(), nullptr);
 }

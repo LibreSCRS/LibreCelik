@@ -401,6 +401,50 @@ void LibreCelik::clearCardStatus(const QString& cardId)
 
 void LibreCelik::addCardPage(const QString& cardId, CardController* controller)
 {
+    // Connected BEFORE the question is asked, on this thread with no event
+    // processed in between: an end of resolution cannot fall between the two.
+    // One-shot, because a card is resolved once.
+    const QMetaObject::Connection resolved = connect(
+        controller, &CardController::resolutionEnded, this, [this, cardId] { onCardResolved(cardId); },
+        Qt::SingleShotConnection);
+    if (!controller->isResolving()) {
+        disconnect(resolved);
+        judgeCardPage(cardId, controller);
+        return;
+    }
+    // While the agent is still recognising the card, it has no capabilities,
+    // no unlock question and no type, so any verdict now would be wrong — a
+    // readable card would be called unrecognised. The card gets its page and
+    // its place in the reader selector, says it is being read, and is asked
+    // for nothing.
+    registerCardPage(cardId, makeSpinnerPage(qtTrId("lc-reading-card"), this));
+}
+
+void LibreCelik::onCardResolved(const QString& cardId)
+{
+    // Not through onCardChanged, which returns at once for a card that already
+    // has its page; and not through addCardPage, whose registration would
+    // reset the card's read state.
+    if (!readerPages->contains(cardId))
+        return; // the card left while it was being resolved
+    CardController* controller = gateway->cardController(cardId);
+    if (controller == nullptr || controller->isResolving())
+        return;
+    judgeCardPage(cardId, controller);
+}
+
+void LibreCelik::judgeCardPage(const QString& cardId, CardController* controller)
+{
+    // A card that waited for its resolution already has its page and its
+    // read state; it is given the verdict in place.
+    const bool hasPage = readerPages->contains(cardId);
+    const auto place = [this, &cardId, hasPage](QWidget* page) {
+        if (hasPage)
+            replaceCardWidget(cardId, page);
+        else
+            registerCardPage(cardId, page);
+    };
+
     const std::uint32_t caps = controller->capabilityBits();
     // The unlock question is asked of the controller as a yes/no, because a
     // method this build cannot name still needs one; resolveCardState()
@@ -431,8 +475,7 @@ void LibreCelik::addCardPage(const QString& cardId, CardController* controller)
         // Nothing beyond this point applies to such a card: no read is
         // dispatched, so no controller signal can arrive, and the page stands
         // until the card leaves.
-        registerCardPage(cardId, new librecelik::agent::CardStatusPage(state, readerNameForCard(cardId),
-                                                                       controller->atrHex(), this));
+        place(new librecelik::agent::CardStatusPage(state, readerNameForCard(cardId), controller->atrHex(), this));
         return;
     }
 
@@ -446,7 +489,7 @@ void LibreCelik::addCardPage(const QString& cardId, CardController* controller)
     // where to look. No secret is ever collected in this process.
     QWidget* spinner = makeSpinnerPage(
         state == UiState::PreAuthRequired ? qtTrId("lc-agent-awaiting-preauth") : qtTrId("lc-reading-card"), this);
-    registerCardPage(cardId, spinner);
+    place(spinner);
 
     connect(controller, &CardController::groupReady, this,
             [this, cardId](const FieldGroup& group) { onGroupReady(cardId, group); });

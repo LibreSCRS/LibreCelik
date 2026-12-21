@@ -15,7 +15,7 @@ LibreCelik 1
 LibreCelikI18nFixtureSelfTest 7
 LibreCelikTests 36
 LocaleResolverTests 9
-MainWindowTests 15
+MainWindowTests 19
 PdfPreviewWidgetTests 6
 ReaderPagesTests 8
 SettingsConfig1Tests 51

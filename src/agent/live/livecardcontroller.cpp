@@ -71,6 +71,11 @@ LiveCardController::LiveCardController(AgentCard* cardProxy, LibreSCRS::AgentCli
             Q_EMIT cardTypeResolved(card->cardType());
         }
     });
+    // The client reports the end of resolution however it learned it — a
+    // live property change, the first read after subscribing (asked again a
+    // few times if it fails), or a re-discovery. If none of them sees it, a
+    // window waiting on it waits for the card's next change.
+    connect(card.data(), &AgentCard::resolutionEnded, this, &CardController::resolutionEnded);
 }
 
 LiveCardController::~LiveCardController() = default;
@@ -98,6 +103,11 @@ QString LiveCardController::atrHex() const
 std::uint32_t LiveCardController::capabilityBits() const
 {
     return card.isNull() ? Cap::None : LibreSCRS::AgentClient::capabilityBits(card->capabilities());
+}
+
+bool LiveCardController::isResolving() const
+{
+    return !card.isNull() && card->isResolving();
 }
 
 bool LiveCardController::preReadUnlockRequired() const

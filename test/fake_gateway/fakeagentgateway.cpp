@@ -91,6 +91,19 @@ bool FakeAgentGateway::hasFeature(const QString& token) const
 void FakeAgentGateway::refresh()
 {
     callLog << QStringLiteral("refresh");
+    if (!refreshReconciles) {
+        return;
+    }
+    // The client's re-discovery: cards before readers, and a card's
+    // cardChanged before the end of resolution that rides the same pass.
+    const QStringList ids = cardControllers.keys();
+    for (const QString& id : ids) {
+        Q_EMIT cardChanged(id);
+        if (FakeCardController* controller = cardControllers.value(id, nullptr)) {
+            controller->announceLostResolutionEnd();
+        }
+    }
+    Q_EMIT readersChanged();
 }
 
 LibreSCRS::AgentClient::AgentStartResult FakeAgentGateway::requestAgentStart()

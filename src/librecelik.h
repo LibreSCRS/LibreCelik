@@ -98,7 +98,19 @@ private:
         std::optional<LibreSCRS::AgentClient::CredentialList> pendingCredentials;
     };
 
+    /// Give a newly seen card its page. A card the agent is still
+    /// recognising gets a page that says it is being read, and nothing is
+    /// asked of it until its controller reports `resolutionEnded`; any other
+    /// card is judged at once.
     void addCardPage(const QString& cardId, librecelik::agent::CardController* controller);
+    /// The verdict on a resolved card, and what follows from it: the status
+    /// page of a card with nothing to show, or the read of one that has. On a
+    /// card that already has its page (it was resolving) the page is replaced
+    /// in place, never registered again: registering resets the card's read
+    /// state.
+    void judgeCardPage(const QString& cardId, librecelik::agent::CardController* controller);
+    /// The card finished resolving: judge it, if it still has its page.
+    void onCardResolved(const QString& cardId);
 
     /// Replace @p cardId's spinner with the page that offers another read.
     ///

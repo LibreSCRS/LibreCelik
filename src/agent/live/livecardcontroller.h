@@ -47,6 +47,7 @@ public:
     [[nodiscard]] QString atrHex() const override;
     [[nodiscard]] std::uint32_t capabilityBits() const override;
     [[nodiscard]] bool preReadUnlockRequired() const override;
+    [[nodiscard]] bool isResolving() const override;
     [[nodiscard]] std::optional<QList<LibreSCRS::AgentClient::KeyInfo>> keys() const override;
 
     void startRead() override;

@@ -33,6 +33,10 @@ public:
     /// as one: reading such a card as if it needed nothing would start a read
     /// the holder never unlocked.
     [[nodiscard]] virtual bool preReadUnlockRequired() const = 0;
+    /// Whether the agent is still recognising the card. While it is, the
+    /// capabilities, the unlock question and the card type mean nothing yet,
+    /// so the card must not be judged; `resolutionEnded()` reports the end.
+    [[nodiscard]] virtual bool isResolving() const = 0;
     /// The keys the card's last successful certificate read described, or
     /// `std::nullopt` while they are unknown: not read yet, a read still in
     /// flight, a read that failed or was cancelled, and after a mutation that
@@ -70,6 +74,8 @@ signals:
     /// every verb; this signal is the slice of it a human is shown.
     void pinPhaseChanged(LibreSCRS::AgentClient::OperationPhase phase);
     void cardTypeResolved(const QString& cardType);
+    /// `isResolving()` went from true to false: the card can be judged now.
+    void resolutionEnded();
     /// @p code is the agent's taxonomy value behind @p localizedMessage. The
     /// window needs it to tell a failure a holder can retry (an entry window
     /// that expired, a dismissed prompt) from one that repeating cannot fix,

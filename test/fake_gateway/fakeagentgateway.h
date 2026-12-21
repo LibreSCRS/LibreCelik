@@ -96,6 +96,10 @@ public:
     /// descriptor. Never pread(2): that would leave the offset untouched and
     /// make the two indistinguishable.
     QList<QByteArray> importedBytes;
+    /// Engaged => `refresh()` replays what the client's re-discovery emits,
+    /// in its order: `cardChanged` for every registered card, then the end of
+    /// resolution a card's controller had lost, then `readersChanged`.
+    bool refreshReconciles = false;
     /// Records verb calls (`refresh`, `fetchCertificateDer:<certId>`, ...).
     QStringList callLog;
 

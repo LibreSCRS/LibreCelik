@@ -36,6 +36,9 @@ public:
     QString scriptedAtr;
     std::uint32_t scriptedCaps = 0;
     bool scriptedUnlockRequired = false;
+    /// What `isResolving()` answers. Move it with `endResolution()` (which
+    /// announces the end) or `endResolutionUnannounced()` (which does not).
+    bool scriptedResolving = false;
     QList<LibreSCRS::AgentClient::FieldGroup> scriptedGroups;
     /// Engaged script => startRead() replays the merge emission: a FINAL
     /// groupReady with this group (key "photo") BEFORE identityReady, and
@@ -76,6 +79,16 @@ public:
     /// Replace @ref scriptedKeys and announce it, as the live controller does
     /// when a read delivers keys or a mutation makes them unknown again.
     void setKeys(std::optional<QList<LibreSCRS::AgentClient::KeyInfo>> keys);
+    /// The agent finished recognising the card: `isResolving()` turns false
+    /// and `resolutionEnded` fires, as a live property change delivers it.
+    void endResolution();
+    /// The same end, with the announcement lost (it preceded the client's
+    /// subscription). `announceLostResolutionEnd()` delivers it later, as the
+    /// client's re-discovery does.
+    void endResolutionUnannounced();
+    /// Fire the `resolutionEnded` that `endResolutionUnannounced()` held back,
+    /// if any; nothing otherwise.
+    void announceLostResolutionEnd();
     /// Emit `credentialsReady` with @p credentials, as a re-listing does.
     void announceCredentials(const LibreSCRS::AgentClient::CredentialList& credentials);
 
@@ -86,6 +99,7 @@ public:
     [[nodiscard]] QString atrHex() const override;
     [[nodiscard]] std::uint32_t capabilityBits() const override;
     [[nodiscard]] bool preReadUnlockRequired() const override;
+    [[nodiscard]] bool isResolving() const override;
     [[nodiscard]] std::optional<QList<LibreSCRS::AgentClient::KeyInfo>> keys() const override;
 
     void startRead() override;
@@ -102,6 +116,7 @@ public:
 private:
     /// Replay @ref scriptedPinPhases for the mutation verb.
     void replayPinPhases();
+    bool lostResolutionEnd = false;
 };
 
 } // namespace librecelik::test::agent

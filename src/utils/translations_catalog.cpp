@@ -329,6 +329,12 @@ QT_WARNING_DISABLE_GCC("-Wunused-value")
     QT_TRID_NOOP("lc-pin-verb-activate");
     //% "Also activate the signing key"
     QT_TRID_NOOP("lc-pin-activate-key-check");
+    //% "Also activate the key “%1”"
+    QT_TRID_NOOP("lc-pin-activate-named-key-check");
+    //% "Activate the key “%1”"
+    QT_TRID_NOOP("lc-pin-verb-activate-key");
+    //% "Activate the signing key"
+    QT_TRID_NOOP("lc-pin-verb-activate-signing-key");
     // Holder guidance the agent addresses by KEY. LC translates the keys this
     // build knows and passes the agent's own authored fallback through for the
     // ones it does not — the vocabulary is the agent's and grows on its own.
@@ -558,6 +564,8 @@ QT_WARNING_DISABLE_GCC("-Wunused-value")
     QT_TRID_NOOP("lc-token-key-valid");
     //% "Private key"
     QT_TRID_NOOP("lc-token-key-private-key");
+    //% "View only — does not match the key on the card"
+    QT_TRID_NOOP("lc-token-key-mismatch");
     // Key usage flags
     //% "Digital Signature"
     QT_TRID_NOOP("lc-token-ku-digital-signature");
@@ -1413,6 +1421,8 @@ QT_WARNING_DISABLE_GCC("-Wunused-value")
     QT_TRID_NOOP("lc-agent-error-invalid-document");
     //% "The entry window closed before a code was entered. Try again."
     QT_TRID_NOOP("lc-agent-error-entry-expired");
+    //% "The key cannot be used until a step that this software does not offer for it has been completed."
+    QT_TRID_NOOP("lc-agent-error-key-not-active");
     //% "The credential window helper is out of date. Restart your session."
     QT_TRID_NOOP("lc-agent-error-helper-too-old");
     //% "The document was signed, but the signed file could not be written to the output folder."

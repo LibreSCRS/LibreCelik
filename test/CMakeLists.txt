@@ -640,6 +640,7 @@ add_executable(SigningWizardE2ETests
     ${CMAKE_SOURCE_DIR}/src/agent/signcontroller.cpp
     ${CMAKE_SOURCE_DIR}/src/agent/errortext.cpp
     ${CMAKE_SOURCE_DIR}/src/agent/fieldmerge.cpp
+    ${CMAKE_SOURCE_DIR}/src/agent/pinkeys.cpp
     ${CMAKE_SOURCE_DIR}/src/agent/signrequest.cpp
     ${CMAKE_SOURCE_DIR}/src/agent/live/liveagentgateway.cpp
     ${CMAKE_SOURCE_DIR}/src/agent/live/livecardcontroller.cpp
@@ -766,6 +767,7 @@ add_executable(TokenSectionTests
     tokensection_placeholder_test.cpp
     ${CMAKE_SOURCE_DIR}/src/document/tokensection.cpp
     ${CMAKE_SOURCE_DIR}/src/agent/errortext.cpp
+    ${CMAKE_SOURCE_DIR}/src/agent/pinkeys.cpp
     ${CMAKE_SOURCE_DIR}/src/certificate/certformat.cpp
     ${CMAKE_SOURCE_DIR}/src/certificate/certificateviewerdlg.cpp
     ${CMAKE_SOURCE_DIR}/src/certificate/certificateviewerwidget.cpp
@@ -841,6 +843,7 @@ add_executable(AgentLayerTests
     agent_errortext_test.cpp
     agent_errortext_coverage_test.cpp
     agent_fieldmerge_test.cpp
+    agent_pinkeys_test.cpp
     agent_signrequest_test.cpp
     agent_liveagentgateway_test.cpp
     fake_gateway_selftest.cpp
@@ -852,6 +855,7 @@ add_executable(AgentLayerTests
     ${CMAKE_SOURCE_DIR}/src/agent/signcontroller.cpp
     ${CMAKE_SOURCE_DIR}/src/agent/errortext.cpp
     ${CMAKE_SOURCE_DIR}/src/agent/fieldmerge.cpp
+    ${CMAKE_SOURCE_DIR}/src/agent/pinkeys.cpp
     ${CMAKE_SOURCE_DIR}/src/agent/signrequest.cpp
     ${CMAKE_SOURCE_DIR}/src/agent/live/liveagentgateway.cpp
     # The live gateway MINTS these two, so the suite that
@@ -934,6 +938,7 @@ add_executable(AgentMainFlowTests
     ${CMAKE_SOURCE_DIR}/src/agent/cardretrypage.cpp
     ${CMAKE_SOURCE_DIR}/src/agent/cardstatuspage.cpp
     ${CMAKE_SOURCE_DIR}/src/agent/errortext.cpp
+    ${CMAKE_SOURCE_DIR}/src/agent/pinkeys.cpp
     ${CMAKE_SOURCE_DIR}/src/utils/spinnerpage.cpp
     ${CMAKE_SOURCE_DIR}/src/utils/messageline.cpp
     ${CMAKE_SOURCE_DIR}/src/document/rs-eid/changepindlg.cpp

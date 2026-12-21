@@ -5,6 +5,7 @@
 
 #include "certificate/certfields.h"
 #include "agent/errortext.h"
+#include "agent/pinkeys.h"
 #include "certificate/certformat.h"
 
 #include <QBrush>
@@ -28,6 +29,7 @@
 
 #include <memory>
 #include <optional>
+#include <utility>
 
 namespace {
 
@@ -349,6 +351,11 @@ void TokenSection::setCertificates(const QList<LibreSCRS::AgentClient::Certifica
 
         if (cert.signingCapable)
             addRow(qtTrId("lc-token-key-private-key"), "✓");
+        // The card's own key differs from the certificate's: the certificate
+        // can be viewed, never used to sign, and the row that marks a usable
+        // key says so instead of staying silent.
+        else if (cert.pairing == LibreSCRS::AgentClient::CertificatePairing::KeyMismatch)
+            addRow(qtTrId("lc-token-key-private-key"), qtTrId("lc-token-key-mismatch"));
     }
 
     // The button is live exactly when this card offers a certificate that can
@@ -397,6 +404,11 @@ void TokenSection::setCredentials(const LibreSCRS::AgentClient::CredentialList& 
     updateTreeMinimumHeight();
 }
 
+void TokenSection::setKeys(std::optional<QList<LibreSCRS::AgentClient::KeyInfo>> keys)
+{
+    keyList = std::move(keys);
+}
+
 void TokenSection::updateTreeMinimumHeight()
 {
     treeWidget->setMinimumHeight(treeWidget->sizeHint().height());
@@ -443,11 +455,22 @@ void TokenSection::onContextMenu(const QPoint& pos)
             return;
 
         const CredentialRecord& cred = credentialList.at(credIndex);
-        if (!cred.canChange)
+        // A PIN that cannot be changed still opens the dialog when a key it
+        // guards waits to be activated: that is where the key is activated,
+        // and without this entry the offer would be unreachable.
+        const QList<LibreSCRS::AgentClient::KeyInfo> offered = librecelik::agent::keysOnOffer(cred, keyList);
+        if (!cred.canChange && offered.isEmpty())
             return;
 
-        const bool isTransport = (cred.state == CredentialState::Transport);
-        QString actionText = isTransport ? qtTrId("lc-eid-menu-initialize-pin") : qtTrId("lc-eid-menu-change-pin");
+        QString actionText;
+        if (cred.canChange) {
+            const bool isTransport = (cred.state == CredentialState::Transport);
+            actionText = isTransport ? qtTrId("lc-eid-menu-initialize-pin") : qtTrId("lc-eid-menu-change-pin");
+        } else if (offered.size() == 1 && !offered.first().label.isEmpty()) {
+            actionText = qtTrId("lc-pin-verb-activate-key").arg(offered.first().label);
+        } else {
+            actionText = qtTrId("lc-pin-verb-activate-signing-key");
+        }
         QAction* pinAction = menu->addAction(actionText);
 
         // A blocked credential is not changeable, and the dialog would have no

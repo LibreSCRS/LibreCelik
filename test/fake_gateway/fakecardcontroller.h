@@ -67,8 +67,17 @@ public:
     /// still in flight, so the page that announced it is still on screen to be
     /// asserted.
     bool holdRead = false;
+    /// What `keys()` answers; `std::nullopt` (the default) is "not known".
+    std::optional<QList<LibreSCRS::AgentClient::KeyInfo>> scriptedKeys;
     /// Records verb calls for assertions.
     QStringList callLog;
+
+    // ---- scripting verbs -----------------------------------------------------
+    /// Replace @ref scriptedKeys and announce it, as the live controller does
+    /// when a read delivers keys or a mutation makes them unknown again.
+    void setKeys(std::optional<QList<LibreSCRS::AgentClient::KeyInfo>> keys);
+    /// Emit `credentialsReady` with @p credentials, as a re-listing does.
+    void announceCredentials(const LibreSCRS::AgentClient::CredentialList& credentials);
 
     // ---- CardController ------------------------------------------------------
     [[nodiscard]] QString cardId() const override;
@@ -77,6 +86,7 @@ public:
     [[nodiscard]] QString atrHex() const override;
     [[nodiscard]] std::uint32_t capabilityBits() const override;
     [[nodiscard]] bool preReadUnlockRequired() const override;
+    [[nodiscard]] std::optional<QList<LibreSCRS::AgentClient::KeyInfo>> keys() const override;
 
     void startRead() override;
     void requestCertificates() override;
@@ -84,6 +94,9 @@ public:
     void requestCredentials() override;
     void managePin(const QString& pinId, LibreSCRS::AgentClient::PinVerb verb,
                    const LibreSCRS::AgentClient::ManagePinOptions& options = {}) override;
+    /// Records `activateSigningKey:<hex identity>` and replays the scripted
+    /// phases and result, as `managePin` does.
+    void activateSigningKey(const QByteArray& keyIdentity) override;
     void cancel() override;
 
 private:

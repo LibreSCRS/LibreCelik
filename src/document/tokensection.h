@@ -12,6 +12,8 @@
 #include <QList>
 #include <QString>
 
+#include <optional>
+
 class QEvent;
 class QToolButton;
 class QTreeWidget;
@@ -48,6 +50,10 @@ public slots:
     void setTokenInfo(const LibreSCRS::AgentClient::FieldGroup& tokenGroup);
     void setCertificates(const QList<LibreSCRS::AgentClient::CertificateInfo>& certs);
     void setCredentials(const LibreSCRS::AgentClient::CredentialList& credentials);
+    /// @brief The card's keys as its controller knows them; `std::nullopt`
+    ///        while they are unknown. They decide which PINs offer a key to
+    ///        activate.
+    void setKeys(std::optional<QList<LibreSCRS::AgentClient::KeyInfo>> keys);
 
 signals:
     void changePinRequested(const LibreSCRS::AgentClient::CredentialRecord& credential);
@@ -69,6 +75,7 @@ private:
 
     QList<LibreSCRS::AgentClient::CertificateInfo> certificateList;
     LibreSCRS::AgentClient::CredentialList credentialList;
+    std::optional<QList<LibreSCRS::AgentClient::KeyInfo>> keyList;
     // Cached for retranslate-on-language-change: setTokenInfo() rebuilds
     // the header card from the original FieldGroup; the cache lets
     // retranslateUi re-run that path with the new translator active.

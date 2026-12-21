@@ -593,6 +593,18 @@
         <source>Also activate the signing key</source>
         <translation>Aktiviraj i ključ za potpisivanje</translation>
     </message>
+    <message id="lc-pin-activate-named-key-check">
+        <source>Also activate the key “%1”</source>
+        <translation>Aktiviraj i ključ „%1“</translation>
+    </message>
+    <message id="lc-pin-verb-activate-key">
+        <source>Activate the key “%1”</source>
+        <translation>Aktiviraj ključ „%1“</translation>
+    </message>
+    <message id="lc-pin-verb-activate-signing-key">
+        <source>Activate the signing key</source>
+        <translation>Aktiviraj ključ za potpisivanje</translation>
+    </message>
     <message id="lc-pin-guidance-blocked-issuer">
         <source>Unblocking is done by the issuer.</source>
         <translation>Deblokadu obavlja izdavalac kartice.</translation>
@@ -2174,6 +2186,10 @@
         <source>Private key</source>
         <translation>Tajni ključ</translation>
     </message>
+    <message id="lc-token-key-mismatch">
+        <source>View only — does not match the key on the card</source>
+        <translation>Samo za pregled — ne odgovara ključu na kartici</translation>
+    </message>
     <message id="lc-token-ku-digital-signature">
         <source>Digital Signature</source>
         <translation>Digitalni potpis</translation>
@@ -2485,6 +2501,10 @@
     <message id="lc-agent-error-entry-expired">
         <source>The entry window closed before a code was entered. Try again.</source>
         <translation>Prozor za unos se zatvorio pre nego što je šifra uneta. Pokušajte ponovo.</translation>
+    </message>
+    <message id="lc-agent-error-key-not-active">
+        <source>The key cannot be used until a step that this software does not offer for it has been completed.</source>
+        <translation>Ključ ne može da se koristi dok se ne završi korak koji ovaj softver za njega ne nudi.</translation>
     </message>
     <message id="lc-agent-error-artifact-write">
         <source>The document was signed, but the signed file could not be written to the output folder.</source>

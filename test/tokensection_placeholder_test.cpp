@@ -11,6 +11,8 @@
 #include <QApplication>
 #include <QLabel>
 #include <QLineEdit>
+#include <QMenu>
+#include <QSet>
 #include <QStringList>
 #include <QTranslator>
 #include <QTreeWidget>
@@ -98,6 +100,32 @@ QTranslator* TokenSectionPlaceholderTest::translator = nullptr;
 
     QTreeWidgetItem* item = credentialRoot->child(credentialIndex);
     return item->text(0) + QLatin1Char(' ') + item->text(1);
+}
+
+/// The texts of the context menu @p item opens, the way a right-click on it
+/// opens it: the tree's own request at the item's position. The menu is
+/// closed and deleted again before returning.
+[[nodiscard]] QStringList contextMenuTextsForTest(TokenSection& section, QTreeWidgetItem* item)
+{
+    auto* tree = section.findChild<QTreeWidget*>();
+    if (!tree || !item)
+        return {};
+    section.resize(800, 600);
+    section.show();
+    QApplication::processEvents();
+    tree->scrollToItem(item);
+    const QList<QMenu*> before = section.findChildren<QMenu*>();
+    Q_EMIT tree->customContextMenuRequested(tree->visualItemRect(item).center());
+    QStringList texts;
+    for (QMenu* menu : section.findChildren<QMenu*>()) {
+        if (before.contains(menu))
+            continue;
+        for (const QAction* action : menu->actions())
+            texts << action->text();
+        menu->close();
+        delete menu;
+    }
+    return texts;
 }
 
 // Regression guard: when a card read produces no token fields (empty
@@ -396,6 +424,79 @@ TEST_F(TokenSectionPlaceholderTest, CriticalSuffixOnACellLabelIsChoppedAndBecome
     EXPECT_TRUE(rows.contains(
         expectedRowForTest(QStringLiteral("Authority Key Identifier"), QStringLiteral("01:23:45"), false)))
         << all.toStdString();
+}
+
+// A certificate whose public key differs from the key the card itself gives:
+// it can still be viewed, but it names no key to sign with, and the section
+// says so in the row where a usable key is marked.
+TEST_F(TokenSectionPlaceholderTest, ACertificateThatMatchesNoKeyIsViewOnly)
+{
+    using namespace LibreSCRS::AgentClient;
+    TokenSection ts;
+    CertificateInfo c;
+    c.id = QStringLiteral("cert-1");
+    c.subject = QStringLiteral("CN=Test");
+    c.pairing = CertificatePairing::KeyMismatch;
+    c.signingCapable = false;
+    ts.setCertificates({c});
+
+    auto* tree = ts.findChild<QTreeWidget*>();
+    ASSERT_NE(tree, nullptr);
+    QTreeWidgetItem* certItem = tree->topLevelItem(0)->child(0);
+    ASSERT_NE(certItem, nullptr);
+    bool found = false;
+    for (int row = 0; row < certItem->childCount(); ++row) {
+        const QTreeWidgetItem* child = certItem->child(row);
+        if (child->text(0) == qtTrId("lc-token-key-private-key") &&
+            child->text(1) == QStringLiteral("View only — does not match the key on the card"))
+            found = true;
+    }
+    EXPECT_TRUE(found) << certDetailTextForTest(ts, 0).toStdString();
+
+    const QStringList menu = contextMenuTextsForTest(ts, certItem);
+    EXPECT_TRUE(menu.contains(qtTrId("lc-eid-menu-view-cert"))) << menu.join(QLatin1Char('|')).toStdString();
+    EXPECT_FALSE(menu.contains(qtTrId("lc-sign-with-cert"))) << menu.join(QLatin1Char('|')).toStdString();
+
+    // A certificate tied to a key through the card's own declaration gets no
+    // such row.
+    c.pairing = CertificatePairing::CardDeclared;
+    ts.setCertificates({c});
+    EXPECT_FALSE(certDetailTextForTest(ts, 0).contains(QStringLiteral("View only")))
+        << certDetailTextForTest(ts, 0).toStdString();
+}
+
+// A PIN that cannot be changed but guards a key waiting for activation still
+// opens the credential dialog from its row, where that key is activated — the
+// entry names the key. Without a key on offer the row has no entry, as before.
+TEST_F(TokenSectionPlaceholderTest, APinWhoseKeyIsOnOfferHasAMenuEntryEvenIfItCannotChange)
+{
+    using namespace LibreSCRS::AgentClient;
+    KeyInfo key;
+    key.keyIdentity = QByteArray(32, 0x5A);
+    key.label = QStringLiteral("Signing key");
+    key.activationPending = true;
+    key.activatable = true;
+
+    CredentialRecord r;
+    r.id = QStringLiteral("pin-2");
+    r.label = QStringLiteral("Signing PIN");
+    r.kind = CredentialKind::Sign;
+    r.state = CredentialState::Operational;
+    r.canChange = false;
+    r.protects = {key.keyIdentity};
+
+    TokenSection ts;
+    ts.setCredentials({r});
+    ts.setKeys(QList<KeyInfo>{key});
+    auto* tree = ts.findChild<QTreeWidget*>();
+    ASSERT_NE(tree, nullptr);
+    QStringList menu = contextMenuTextsForTest(ts, tree->topLevelItem(1)->child(0));
+    EXPECT_EQ(menu, QStringList{QStringLiteral("Activate the key “Signing key”")})
+        << menu.join(QLatin1Char('|')).toStdString();
+
+    ts.setKeys(std::nullopt);
+    menu = contextMenuTextsForTest(ts, tree->topLevelItem(1)->child(0));
+    EXPECT_TRUE(menu.isEmpty()) << menu.join(QLatin1Char('|')).toStdString();
 }
 
 } // namespace

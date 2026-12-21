@@ -530,6 +530,63 @@ TEST_F(MainWindowTest, TheRetryPageNamesTheReaderOnceTheReaderCatchesUp)
     EXPECT_TRUE(readerLine->text().contains(QStringLiteral("Reader One"))) << readerLine->text().toStdString();
 }
 
+/// Keys the controller already knows when the token section is built reach
+/// that section: a PIN that cannot be changed but guards a key waiting for
+/// activation offers it from its row. The section must not depend on a later
+/// announcement, which a failed read would never send.
+TEST_F(MainWindowTest, KeysKnownBeforeTheSectionIsBuiltReachIt)
+{
+    EnglishCatalog english;
+    ASSERT_TRUE(english.loaded);
+
+    LibreSCRS::AgentClient::KeyInfo key;
+    key.keyIdentity = QByteArray(32, 0x5A);
+    key.label = QStringLiteral("Signing key");
+    key.activationPending = true;
+    key.activatable = true;
+    LibreSCRS::AgentClient::CredentialRecord pin;
+    pin.id = QStringLiteral("pin-2");
+    pin.label = QStringLiteral("Signing PIN");
+    pin.state = LibreSCRS::AgentClient::CredentialState::Operational;
+    pin.canChange = false;
+    pin.protects = {key.keyIdentity};
+
+    auto gateway = std::make_unique<FakeAgentGateway>();
+    gateway->scriptedPresence = PresenceState::Ready;
+    gateway->scriptedFeatures = {QStringLiteral("credentials")};
+    gateway->scriptedReaders = {{QStringLiteral("r1"), QStringLiteral("Reader"), true, QStringLiteral("c1")}};
+    auto* controller = new FakeCardController(gateway.get());
+    controller->scriptedCardId = QStringLiteral("c1");
+    controller->scriptedReaderId = QStringLiteral("r1");
+    controller->scriptedCaps = LibreSCRS::AgentClient::Cap::Pki | LibreSCRS::AgentClient::Cap::PinManagement;
+    controller->scriptedCredentials = {pin};
+    controller->scriptedKeys = QList<LibreSCRS::AgentClient::KeyInfo>{key}; // known, and never announced again
+    gateway->registerCardController(QStringLiteral("c1"), controller);
+    LibreCelik window(std::move(gateway));
+
+    auto* section = window.findChild<TokenSection*>();
+    ASSERT_NE(section, nullptr);
+    auto* tree = section->findChild<QTreeWidget*>();
+    ASSERT_NE(tree, nullptr);
+    QTreeWidgetItem* pinItem = tree->topLevelItem(1)->childCount() > 0 ? tree->topLevelItem(1)->child(0) : nullptr;
+    ASSERT_NE(pinItem, nullptr);
+    section->setExpanded(true);
+    window.show();
+    settle();
+
+    closeAnyModalSoon();
+    emit tree->customContextMenuRequested(tree->visualItemRect(pinItem).center());
+    settle();
+    QStringList texts;
+    for (QMenu* menu : section->findChildren<QMenu*>()) {
+        for (const QAction* action : menu->actions())
+            texts << action->text();
+        menu->close();
+    }
+    settle();
+    EXPECT_TRUE(texts.contains(QStringLiteral("Activate the key “Signing key”"))) << texts.join(u'|').toStdString();
+}
+
 /// The same for a card no driver matched: its page is the only thing the window
 /// shows for it, and it names the reader.
 TEST_F(MainWindowTest, TheUnreadableCardPageNamesTheReaderOnceTheReaderCatchesUp)

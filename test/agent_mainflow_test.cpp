@@ -481,17 +481,18 @@ TEST_F(CardStatusPageTest, OnlyTheStatesWithNothingToRenderTakeTheStatusPage)
     namespace Cap = LibreSCRS::AgentClient::Cap;
 
     // No plugin matched: an empty capability set resolves to UnknownCard.
-    EXPECT_TRUE(hasNoCardSurface(resolveCardState(0U, PreReadAuth::None, true, false)));
+    EXPECT_TRUE(hasNoCardSurface(resolveCardState(0U, PreReadAuth::None, true, false, false)));
     // Ancillary-only (eMRTD crypto / PIN management, no IdentityData, no PKI):
     // a driver matched but it creates no user surface.
-    EXPECT_TRUE(
-        hasNoCardSurface(resolveCardState(Cap::EmrtdCrypto | Cap::PinManagement, PreReadAuth::None, true, false)));
+    EXPECT_TRUE(hasNoCardSurface(
+        resolveCardState(Cap::EmrtdCrypto | Cap::PinManagement, PreReadAuth::None, true, false, false)));
 
     // The pin: every readable card keeps the page flow it has today.
-    EXPECT_FALSE(hasNoCardSurface(resolveCardState(Cap::IdentityData | Cap::Pki, PreReadAuth::None, true, false)));
-    EXPECT_FALSE(hasNoCardSurface(resolveCardState(Cap::IdentityData, PreReadAuth::None, true, false)));
-    EXPECT_FALSE(hasNoCardSurface(resolveCardState(Cap::Pki, PreReadAuth::None, true, false)));
-    EXPECT_FALSE(hasNoCardSurface(resolveCardState(Cap::IdentityData, PreReadAuth::Can, true, false)));
+    EXPECT_FALSE(
+        hasNoCardSurface(resolveCardState(Cap::IdentityData | Cap::Pki, PreReadAuth::None, true, false, false)));
+    EXPECT_FALSE(hasNoCardSurface(resolveCardState(Cap::IdentityData, PreReadAuth::None, true, false, false)));
+    EXPECT_FALSE(hasNoCardSurface(resolveCardState(Cap::Pki, PreReadAuth::None, true, false, false)));
+    EXPECT_FALSE(hasNoCardSurface(resolveCardState(Cap::IdentityData, PreReadAuth::Can, true, false, false)));
     EXPECT_FALSE(hasNoCardSurface(UiState::NoCard));
     EXPECT_FALSE(hasNoCardSurface(UiState::None));
 }

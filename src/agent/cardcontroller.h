@@ -8,7 +8,11 @@
 #include <LibreSCRS/AgentClient/OperationPhase.h>
 #include <LibreSCRS/AgentClient/SignOptions.h> // PinVerb, ManagePinOptions
 #include <LibreSCRS/AgentClient/Types.h>
+#include <QByteArray>
+#include <QList>
 #include <QObject>
+
+#include <optional>
 
 namespace librecelik::agent {
 
@@ -29,6 +33,11 @@ public:
     /// as one: reading such a card as if it needed nothing would start a read
     /// the holder never unlocked.
     [[nodiscard]] virtual bool preReadUnlockRequired() const = 0;
+    /// The keys the card's last successful certificate read described, or
+    /// `std::nullopt` while they are unknown: not read yet, a read still in
+    /// flight, a read that failed or was cancelled, and after a mutation that
+    /// named a key until the next read. `keysChanged()` reports every move.
+    [[nodiscard]] virtual std::optional<QList<LibreSCRS::AgentClient::KeyInfo>> keys() const = 0;
 
     /// ReadIdentity (streams groupReady) then GetPhoto; the controller merges
     /// the photo into the final field model before identityReady.
@@ -38,6 +47,10 @@ public:
     virtual void requestCredentials() = 0;
     virtual void managePin(const QString& pinId, LibreSCRS::AgentClient::PinVerb verb,
                            const LibreSCRS::AgentClient::ManagePinOptions& options = {}) = 0;
+    /// Activate the key @p keyIdentity (`KeyInfo::keyIdentity`) with the PIN
+    /// that protects it. The outcome arrives as `pinResultReady`, the
+    /// progress as `pinPhaseChanged`, exactly as for `managePin`.
+    virtual void activateSigningKey(const QByteArray& keyIdentity) = 0;
     virtual void cancel() = 0;
 
 signals:
@@ -47,6 +60,8 @@ signals:
     void tokenInfoReady(const LibreSCRS::AgentClient::FieldGroup& tokenGroup);
     void credentialsReady(const LibreSCRS::AgentClient::CredentialList& credentials);
     void pinResultReady(const LibreSCRS::AgentClient::PinResult& result);
+    /// `keys()` moved: they arrived, or became unknown again.
+    void keysChanged();
     /// Progress of a MUTATION only — `managePin`.
     /// The credential dialog is the sole consumer and it renders one phase
     /// row, so the read/certificate/token verbs deliberately stay silent here:

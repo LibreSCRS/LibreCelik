@@ -409,7 +409,8 @@ void LibreCelik::addCardPage(const QString& cardId, CardController* controller)
         controller->preReadUnlockRequired()
             ? UiState::PreAuthRequired
             : LibreSCRS::AgentClient::resolveCardState(caps, LibreSCRS::AgentClient::PreReadAuth::None,
-                                                       /*present=*/true, /*identityRead=*/false);
+                                                       /*present=*/true, /*identityRead=*/false,
+                                                       /*resolving=*/false);
 
     if (librecelik::agent::hasNoCardSurface(state)) {
         // Nothing to read and nothing to retry: the agent matched no driver
@@ -473,6 +474,17 @@ void LibreCelik::addCardPage(const QString& cardId, CardController* controller)
             return;
         entry->second.pendingCredentials = credentials;
         applyPendingPki(cardId);
+    });
+    // The keys live in the controller alone; the section is handed what the
+    // controller knows each time that moves. Re-resolved, never captured: the
+    // gateway deletes the controller when the card leaves.
+    connect(controller, &CardController::keysChanged, this, [this, cardId] {
+        CardController* keysController = gateway->cardController(cardId);
+        QWidget* pageWidget = readerPages->page(cardId);
+        if (keysController == nullptr || pageWidget == nullptr)
+            return;
+        if (auto* section = pageWidget->findChild<TokenSection*>())
+            section->setKeys(keysController->keys());
     });
     connect(controller, &CardController::errorOccurred, this,
             [this, cardId](const QString& message, LibreSCRS::AgentClient::ErrorCode code) {
@@ -774,6 +786,10 @@ void LibreCelik::attachPkiSection(const QString& cardId, QWidget* container, boo
     section->setHeaderHeight(56);
     section->setExpanded(!collapsed);
     section->setCardId(cardId);
+    // Keys the controller already knows reach the new section now: the next
+    // announcement may never come (a read that fails sends none).
+    if (CardController* keysController = gateway->cardController(cardId))
+        section->setKeys(keysController->keys());
 
     // The certificate viewer renders the record it is handed; the gateway
     // is what serves the raw bytes behind its export action, and the
@@ -833,6 +849,8 @@ void LibreCelik::attachPkiSection(const QString& cardId, QWidget* container, boo
                 return;
             ChangePinDlg dlg(credential, gateway.get(), cardId, this);
             connect(&dlg, &ChangePinDlg::verbRequested, ctrl, &librecelik::agent::CardController::managePin);
+            connect(&dlg, &ChangePinDlg::keyActivationRequested, ctrl,
+                    &librecelik::agent::CardController::activateSigningKey);
             connect(ctrl, &librecelik::agent::CardController::pinResultReady, &dlg, &ChangePinDlg::onPinResult);
             connect(ctrl, &librecelik::agent::CardController::pinPhaseChanged, &dlg, &ChangePinDlg::onPhase);
             dlg.exec();

@@ -4,7 +4,9 @@
 #include "changepindlg.h"
 
 #include "agent/agentgateway.h"
+#include "agent/cardcontroller.h"
 #include "agent/errortext.h"
+#include "agent/pinkeys.h"
 #include "utils/buttonbox.h"
 
 #include <QCheckBox>
@@ -19,8 +21,10 @@
 #include <optional>
 
 using LibreSCRS::AgentClient::CredentialKind;
+using LibreSCRS::AgentClient::CredentialList;
 using LibreSCRS::AgentClient::CredentialRecord;
 using LibreSCRS::AgentClient::CredentialState;
+using LibreSCRS::AgentClient::KeyInfo;
 using LibreSCRS::AgentClient::ManagePinOptions;
 using LibreSCRS::AgentClient::OperationPhase;
 using LibreSCRS::AgentClient::PinResult;
@@ -96,7 +100,7 @@ namespace {
 
 ChangePinDlg::ChangePinDlg(const CredentialRecord& record, librecelik::agent::AgentGateway* gateway,
                            const QString& cardId, QWidget* parent)
-    : QDialog(parent), credential(record)
+    : QDialog(parent), credential(record), gateway(gateway), cardId(cardId)
 {
     const QString name = displayName(credential);
     // clang-format off
@@ -118,33 +122,13 @@ ChangePinDlg::ChangePinDlg(const CredentialRecord& record, librecelik::agent::Ag
     stateLabel = new QLabel(this);
     stateLabel->setObjectName(QStringLiteral("stateLabel"));
     stateLabel->setWordWrap(true);
-    QStringList stateParts;
-    if (const QString state = stateText(credential.state); !state.isEmpty())
-        stateParts << state;
-    if (const QString retries = retriesText(credential); !retries.isEmpty())
-        stateParts << retries;
-    stateLabel->setText(joinParts(stateParts));
-    stateLabel->setVisible(!stateParts.isEmpty());
+    refreshStateLine();
     layout->addWidget(stateLabel);
 
     guidanceLabel = new QLabel(this);
     guidanceLabel->setObjectName(QStringLiteral("guidanceLabel"));
     guidanceLabel->setWordWrap(true);
-    QStringList guidance;
-    if (credential.state == CredentialState::Blocked) {
-        if (const QString blocked = librecelik::agent::credentialGuidanceText(credential.blockedGuidanceKey,
-                                                                              credential.blockedGuidanceFallback);
-            !blocked.isEmpty())
-            guidance << blocked;
-    }
-    if (credential.keyActivationPending) {
-        if (const QString keyActivation = librecelik::agent::credentialGuidanceText(
-                credential.keyActivationGuidanceKey, credential.keyActivationGuidanceFallback);
-            !keyActivation.isEmpty())
-            guidance << keyActivation;
-    }
-    guidanceLabel->setText(guidance.join(QLatin1Char('\n')));
-    guidanceLabel->setVisible(!guidance.isEmpty());
+    guidanceLabel->setVisible(false); // filled from the record and the keys below
     layout->addWidget(guidanceLabel);
 
     // The whole point of this dialog: it says where the secrets will be asked
@@ -156,10 +140,10 @@ ChangePinDlg::ChangePinDlg(const CredentialRecord& record, librecelik::agent::Ag
 
     activateKeyCheck = new QCheckBox(qtTrId("lc-pin-activate-key-check"), this);
     activateKeyCheck->setObjectName(QStringLiteral("activateKeyCheck"));
-    // Offered only when a key is actually waiting: the option rides the SAME
-    // mutation, so ticking it spares the holder a second prompt for a code
-    // that has just been spent.
-    activateKeyCheck->setVisible(credential.keyActivationPending);
+    // Offered only when exactly one key waits behind this PIN: the option rides
+    // the SAME mutation, so ticking it spares the holder a second prompt for a
+    // code that has just been spent. Shown or hidden in applyVerbAvailability.
+    activateKeyCheck->setVisible(false);
     layout->addWidget(activateKeyCheck);
 
     phaseLabel = new QLabel(this);
@@ -186,6 +170,11 @@ ChangePinDlg::ChangePinDlg(const CredentialRecord& record, librecelik::agent::Ag
     verbRow->addStretch();
     layout->addLayout(verbRow);
 
+    // A key waiting behind a PIN that is already in service is activated on
+    // its own, one button per key.
+    keyRow = new QVBoxLayout;
+    layout->addLayout(keyRow);
+
     auto* buttonBox = new librecelik::ButtonBox(QDialogButtonBox::Close, this);
     layout->addWidget(buttonBox);
     connect(buttonBox, &QDialogButtonBox::rejected, this, &QDialog::reject);
@@ -205,10 +194,50 @@ ChangePinDlg::ChangePinDlg(const CredentialRecord& record, librecelik::agent::Ag
                     if (removedCardId == cardId)
                         done(QDialog::Rejected);
                 });
+        // The keys and the record move while the dialog is open: keys arrive
+        // after the listing, become unknown after an activation, and the
+        // re-listing after every mutation carries this PIN's new state. Each
+        // move re-derives the offers. The connections go with the controller.
+        if (librecelik::agent::CardController* controller = gateway->cardController(cardId)) {
+            connect(controller, &librecelik::agent::CardController::keysChanged, this,
+                    [this] { applyVerbAvailability(); });
+            connect(controller, &librecelik::agent::CardController::credentialsReady, this,
+                    [this](const CredentialList& credentials) {
+                        for (const CredentialRecord& fresh : credentials) {
+                            if (fresh.id == credential.id) {
+                                credential = fresh;
+                                refreshStateLine();
+                                break;
+                            }
+                        }
+                        applyVerbAvailability();
+                    });
+        }
     }
 }
 
 ChangePinDlg::~ChangePinDlg() = default;
+
+std::optional<QList<KeyInfo>> ChangePinDlg::currentKeys() const
+{
+    if (gateway == nullptr)
+        return std::nullopt;
+    // Asked afresh every time, never held: the gateway deletes a card's
+    // controller when the card leaves.
+    const librecelik::agent::CardController* controller = gateway->cardController(cardId);
+    return controller != nullptr ? controller->keys() : std::nullopt;
+}
+
+void ChangePinDlg::refreshStateLine()
+{
+    QStringList stateParts;
+    if (const QString state = stateText(credential.state); !state.isEmpty())
+        stateParts << state;
+    if (const QString retries = retriesText(credential); !retries.isEmpty())
+        stateParts << retries;
+    stateLabel->setText(joinParts(stateParts));
+    stateLabel->setVisible(!stateParts.isEmpty());
+}
 
 void ChangePinDlg::applyVerbAvailability()
 {
@@ -226,6 +255,62 @@ void ChangePinDlg::applyVerbAvailability()
     unblockButton->setEnabled(!attemptInFlight);
     activateButton->setEnabled(!attemptInFlight && !blocked);
     activateKeyCheck->setEnabled(!attemptInFlight);
+
+    const std::optional<QList<KeyInfo>> keys = currentKeys();
+    const QList<KeyInfo> pinKeys = librecelik::agent::keysOfPin(credential, keys);
+
+    // The combined step names a key only when there is exactly one to name,
+    // and only alongside the PIN activation that carries it.
+    combinedKey = credential.activatable ? librecelik::agent::combinedStepKey(credential, keys) : std::nullopt;
+    if (combinedKey.has_value()) {
+        QString label;
+        for (const KeyInfo& key : pinKeys) {
+            if (key.keyIdentity == *combinedKey)
+                label = key.label;
+        }
+        activateKeyCheck->setText(label.isEmpty() ? qtTrId("lc-pin-activate-key-check")
+                                                  : qtTrId("lc-pin-activate-named-key-check").arg(label));
+    }
+    activateKeyCheck->setVisible(combinedKey.has_value());
+
+    // One button per key on offer; a key that left the offer keeps its
+    // button, hidden — the same absent-not-dead rule as the verbs above.
+    for (QPushButton* button : std::as_const(keyButtons))
+        button->setVisible(false);
+    for (const KeyInfo& key : librecelik::agent::keysOnOffer(credential, keys)) {
+        QPushButton*& button = keyButtons[key.keyIdentity];
+        if (button == nullptr) {
+            button = new QPushButton(this);
+            button->setObjectName(QStringLiteral("activateKey:%1").arg(QString::fromLatin1(key.keyIdentity.toHex())));
+            const QByteArray identity = key.keyIdentity;
+            connect(button, &QPushButton::clicked, this, [this, identity] { requestKeyActivation(identity); });
+            keyRow->addWidget(button);
+        }
+        button->setText(key.label.isEmpty() ? qtTrId("lc-pin-verb-activate-signing-key")
+                                            : qtTrId("lc-pin-verb-activate-key").arg(key.label));
+        button->setVisible(true);
+        button->setEnabled(!attemptInFlight && !blocked);
+    }
+
+    // Guidance: the blocked PIN's own, then that of each key waiting for a
+    // step the agent cannot take for it.
+    QStringList guidance;
+    if (blocked) {
+        if (const QString text = librecelik::agent::credentialGuidanceText(credential.blockedGuidanceKey,
+                                                                           credential.blockedGuidanceFallback);
+            !text.isEmpty())
+            guidance << text;
+    }
+    for (const KeyInfo& key : pinKeys) {
+        if (!key.activationPending || key.activatable)
+            continue;
+        if (const QString text =
+                librecelik::agent::credentialGuidanceText(key.activationGuidanceKey, key.activationGuidanceFallback);
+            !text.isEmpty() && !guidance.contains(text))
+            guidance << text;
+    }
+    guidanceLabel->setText(guidance.join(QLatin1Char('\n')));
+    guidanceLabel->setVisible(!guidance.isEmpty());
 }
 
 void ChangePinDlg::requestVerb(PinVerb verb)
@@ -238,12 +323,25 @@ void ChangePinDlg::requestVerb(PinVerb verb)
     applyVerbAvailability();
 
     ManagePinOptions options;
-    // `activateKey` is legal only alongside ActivatePin; every other verb
+    // `activateKey` is legal only alongside ActivatePin, and names a key only
+    // when the box offering exactly that key is ticked; every other request
     // sends no options at all.
-    if (verb == PinVerb::ActivatePin)
-        options.activateKey = activateKeyCheck->isChecked();
+    if (verb == PinVerb::ActivatePin && combinedKey.has_value() && activateKeyCheck->isChecked())
+        options.activateKey = *combinedKey;
 
     emit verbRequested(credential.id, verb, options);
+}
+
+void ChangePinDlg::requestKeyActivation(const QByteArray& keyIdentity)
+{
+    // The same in-flight discipline as the PIN verbs: one attempt at a time.
+    if (attemptInFlight)
+        return;
+    attemptInFlight = true;
+    statusLabel->setStyleSheet(QString());
+    statusLabel->clear();
+    applyVerbAvailability();
+    emit keyActivationRequested(keyIdentity);
 }
 
 void ChangePinDlg::onPhase(OperationPhase phase)
@@ -281,13 +379,7 @@ void ChangePinDlg::onPinResult(const PinResult& result)
     statusLabel->setStyleSheet(ok ? QStringLiteral("color: green;") : QStringLiteral("color: red;"));
     statusLabel->setText(joinParts(parts));
 
-    QStringList stateParts;
-    if (const QString state = stateText(credential.state); !state.isEmpty())
-        stateParts << state;
-    if (const QString retries = retriesText(credential); !retries.isEmpty())
-        stateParts << retries;
-    stateLabel->setText(joinParts(stateParts));
-    stateLabel->setVisible(!stateParts.isEmpty());
+    refreshStateLine();
 
     applyVerbAvailability();
 }

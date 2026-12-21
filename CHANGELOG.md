@@ -23,6 +23,15 @@ LibreCelik versioning follows [Semantic Versioning](https://semver.org/).
 - Settings → Trust now says whether the publisher of the installed country
   master list was established or only seen, shows the fingerprint to recognise
   an unestablished one by, and shows when the list was accepted.
+- A signing key that waits to be activated is named: activating its PIN offers
+  to activate that key too when it is the only one waiting, and a key behind a
+  PIN already in use gets its own "Activate the key" button in the PIN dialog
+  (reached from the PIN's menu even when the PIN cannot be changed). A key the
+  card says only its issuer can activate shows that guidance instead.
+- A certificate that does not match the key on the card is marked "View only"
+  and offers no signing.
+- The error "the key cannot be used until a step that this software does not
+  offer for it has been completed" has its own message in every language.
 
 ### Fixed
 

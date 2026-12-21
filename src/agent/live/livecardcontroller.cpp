@@ -6,6 +6,7 @@
 #include "agent/errortext.h"
 #include "agent/fieldmerge.h"
 #include "agent/optionalsections.h" // the ONE spelling of the feature tokens
+#include "agent/pinkeys.h"
 
 #include <LibreSCRS/AgentClient/AgentCapabilities.h>
 #include <LibreSCRS/AgentClient/AgentCard.h>
@@ -22,6 +23,7 @@ namespace librecelik::agent {
 using LibreSCRS::AgentClient::AgentCard;
 using LibreSCRS::AgentClient::AgentOperation;
 using LibreSCRS::AgentClient::CallError;
+using LibreSCRS::AgentClient::CredentialOutcome;
 using LibreSCRS::AgentClient::ErrorCode;
 using LibreSCRS::AgentClient::FieldGroup;
 using LibreSCRS::AgentClient::OperationStatus;
@@ -101,6 +103,11 @@ std::uint32_t LiveCardController::capabilityBits() const
 bool LiveCardController::preReadUnlockRequired() const
 {
     return !card.isNull() && LibreSCRS::AgentClient::preReadUnlockRequired(card->preReadAuth());
+}
+
+std::optional<QList<LibreSCRS::AgentClient::KeyInfo>> LiveCardController::keys() const
+{
+    return knownKeys;
 }
 
 void LiveCardController::startRead()
@@ -198,12 +205,31 @@ void LiveCardController::requestCertificates()
 
     AgentOperation* operation = card->readCertificates();
     track(operation);
+    // The keys ride this read. It is an operation of its own: a mutation or
+    // a re-listing does not cancel it; only cancel() does.
+    keysReadInFlight = operation;
 
-    connect(operation, &AgentOperation::finished, this, [this, operation] {
+    connect(operation, &AgentOperation::finished, this, [this, operation, generation = keysGeneration] {
         forget(operation);
+        if (keysReadInFlight == operation) {
+            keysReadInFlight = nullptr;
+        }
         if (operation->status() == OperationStatus::Ok) {
+            // Keys first: a consumer handed the certificates can already
+            // tell which of them offer a key.
+            // A read that began before the keys were made stale describes
+            // them as they were: its keys are not taken, and the listing
+            // that follows the change reads them afresh.
+            if (generation == keysGeneration) {
+                knownKeys = operation->keysResult();
+                keysRead = true;
+                Q_EMIT keysChanged();
+            }
             Q_EMIT certificatesReady(operation->certificatesResult());
         } else {
+            // A failed or cancelled read leaves the keys as they were —
+            // unknown unless an earlier read succeeded — and the next
+            // listing asks again.
             Q_EMIT errorOccurred(terminalText(operation), operation->errorCode());
         }
         operation->deleteLater();
@@ -264,10 +290,11 @@ void LiveCardController::listCredentials(std::function<void(bool)> onListed)
 {
     // A refused listing still answers the continuation: a caller waiting to
     // retry must learn it never got a snapshot, not wait forever.
-    const auto refuse = [&onListed]() {
+    const auto refuse = [this, &onListed]() {
         if (onListed) {
             onListed(false);
         }
+        listingEnded(false);
     };
     // The same double-guard as token info: the socket transport drops
     // credential frames against an agent that never advertised them, so an
@@ -302,7 +329,53 @@ void LiveCardController::listCredentials(std::function<void(bool)> onListed)
         if (onListed) {
             onListed(listed);
         }
+        listingEnded(listed);
     });
+}
+
+void LiveCardController::listingEnded(bool listed)
+{
+    if (!listed) {
+        // No fresh listing, so a held-back activation would be refused the
+        // same way: its first outcome is the final one after all.
+        if (heldKeyActivation.has_value()) {
+            const LibreSCRS::AgentClient::PinResult first = heldKeyResult.value_or(LibreSCRS::AgentClient::PinResult{});
+            heldKeyActivation.reset();
+            heldKeyResult.reset();
+            keyRetryUsed = false;
+            Q_EMIT pinResultReady(first);
+        }
+        return;
+    }
+    switch (afterListing(heldKeyActivation.has_value(), keysRead, !keysReadInFlight.isNull())) {
+    case AfterListing::Retry: {
+        const QByteArray identity = *heldKeyActivation;
+        heldKeyActivation.reset();
+        heldKeyResult.reset();
+        activateSigningKey(identity);
+        break;
+    }
+    case AfterListing::ReadKeys:
+        // Keys are read from the certificates, and the agent reads those only
+        // from a card that has them.
+        if (LibreSCRS::AgentClient::has(capabilityBits(), Cap::Pki)) {
+            requestCertificates();
+        }
+        break;
+    case AfterListing::Nothing:
+        break;
+    }
+}
+
+void LiveCardController::forgetKeys()
+{
+    ++keysGeneration;
+    // A read still in flight is now stale and no longer counts as the read
+    // that will deliver the keys: the next listing starts a fresh one.
+    keysReadInFlight = nullptr;
+    knownKeys.reset();
+    keysRead = false;
+    Q_EMIT keysChanged();
 }
 
 void LiveCardController::managePin(const QString& pinId, LibreSCRS::AgentClient::PinVerb verb,
@@ -347,6 +420,9 @@ void LiveCardController::managePin(const QString& pinId, LibreSCRS::AgentClient:
                 // is waiting on rather than leaving the dialog spinning.
                 pinRetryUsed = false;
                 Q_EMIT pinResultReady({});
+                if (verb == LibreSCRS::AgentClient::PinVerb::ActivatePin && !options.activateKey.isEmpty()) {
+                    forgetKeys();
+                }
             });
             return;
         }
@@ -357,14 +433,66 @@ void LiveCardController::managePin(const QString& pinId, LibreSCRS::AgentClient:
         // must render. An error line here would hide it behind a generic
         // failure.
         Q_EMIT pinResultReady(result);
+        // A mutation that named a key changed what the card says about that
+        // key: the keys are unknown until the listing below reads them again.
+        if (verb == LibreSCRS::AgentClient::PinVerb::ActivatePin && !options.activateKey.isEmpty()) {
+            forgetKeys();
+        }
         // Mandatory re-list: a mutation may have changed a counter, a state,
         // or the credential set itself, and no other event announces that.
         requestCredentials();
     });
 }
 
+void LiveCardController::activateSigningKey(const QByteArray& keyIdentity)
+{
+    if (card.isNull()) {
+        Q_EMIT errorOccurred(cardGoneText(), ErrorCode::CardRemoved);
+        return;
+    }
+    AgentOperation* operation = card->activateSigningKey(keyIdentity);
+    track(operation);
+    // The same human-facing phase stream as managePin: the wait is the same
+    // kind of wait, at the same prompter.
+    connect(operation, &AgentOperation::phaseChanged, this, &CardController::pinPhaseChanged);
+
+    connect(operation, &AgentOperation::finished, this, [this, operation, keyIdentity] {
+        forget(operation);
+        const auto result = operation->pinResult(); // read BEFORE scheduling deletion
+        operation->deleteLater();
+        // The agent finds the key in its last listing of the card, which it
+        // forgets after an idle window, and answers a key it cannot find
+        // Unsupported without prompting. So the first Unsupported may only
+        // mean that listing expired: it is not shown, and the activation is
+        // repeated once, after a fresh listing has COMPLETED (listingEnded).
+        // Nothing was presented to the card, so the repeat costs nothing.
+        if (result.outcome == CredentialOutcome::Unsupported && !keyRetryUsed) {
+            keyRetryUsed = true;
+            heldKeyActivation = keyIdentity;
+            heldKeyResult = result;
+            requestCredentials();
+            return;
+        }
+        keyRetryUsed = false;
+        heldKeyActivation.reset();
+        heldKeyResult.reset();
+        Q_EMIT pinResultReady(result);
+        // The key's state changed, or may have: unknown until the listing
+        // below reads the keys again.
+        forgetKeys();
+        requestCredentials();
+    });
+}
+
 void LiveCardController::cancel()
 {
+    // A held-back activation dies with the operations it waited behind, and
+    // so does any key read: whatever it delivers is not taken.
+    ++keysGeneration;
+    keysReadInFlight = nullptr;
+    keyRetryUsed = false;
+    heldKeyActivation.reset();
+    heldKeyResult.reset();
     // A copy, because cancelling may terminate an operation synchronously
     // enough to reach forget() and mutate the list under the loop.
     const QList<QPointer<AgentOperation>> pending = inFlight;

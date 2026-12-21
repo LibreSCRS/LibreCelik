@@ -23,6 +23,7 @@
 
 #include <cstdint>
 #include <functional>
+#include <optional>
 
 namespace LibreSCRS::AgentClient {
 class AgentCard;
@@ -46,6 +47,7 @@ public:
     [[nodiscard]] QString atrHex() const override;
     [[nodiscard]] std::uint32_t capabilityBits() const override;
     [[nodiscard]] bool preReadUnlockRequired() const override;
+    [[nodiscard]] std::optional<QList<LibreSCRS::AgentClient::KeyInfo>> keys() const override;
 
     void startRead() override;
     void requestCertificates() override;
@@ -53,6 +55,7 @@ public:
     void requestCredentials() override;
     void managePin(const QString& pinId, LibreSCRS::AgentClient::PinVerb verb,
                    const LibreSCRS::AgentClient::ManagePinOptions& options = {}) override;
+    void activateSigningKey(const QByteArray& keyIdentity) override;
     void cancel() override;
 
 private:
@@ -74,6 +77,14 @@ private:
     /// issued merely because a listing was ISSUED is refused exactly as if
     /// nothing had been listed.
     void listCredentials(std::function<void(bool)> onListed);
+    /// The end of every listing, after `credentialsReady` and after the
+    /// listing's own continuation: the one place a held-back key activation
+    /// is repeated and the keys are read (`afterListing`), and where a
+    /// held-back first refusal is finally shown when no listing came of it.
+    void listingEnded(bool listed);
+    /// The keys are unknown again until the next read: a mutation that named
+    /// a key has changed what the card would say about it.
+    void forgetKeys();
 
     /// The read-path failure shape: one localized line, then the terminal.
     /// One re-list-and-retry is allowed per managePin request. The agent's
@@ -83,6 +94,25 @@ private:
     /// rather than show the holder a failure that repeating would have fixed.
     /// One, not a loop: a second identical refusal is a real disagreement.
     bool pinRetryUsed = false;
+
+    /// The keys of the last successful certificate read (`keys()`), whether
+    /// that read happened, and the read in flight, if any.
+    std::optional<QList<LibreSCRS::AgentClient::KeyInfo>> knownKeys;
+    bool keysRead = false;
+    QPointer<LibreSCRS::AgentClient::AgentOperation> keysReadInFlight;
+    /// Moves whenever what the keys were may have changed (`forgetKeys()`,
+    /// `cancel()`). A read started under an older value still delivers its
+    /// certificates, but its keys are stale and are not taken.
+    quint64 keysGeneration = 0;
+    /// One repeat per key activation. The agent looks the key up in its last
+    /// listing of the card, which it forgets after an idle window, so a first
+    /// `Unsupported` may only mean that listing expired: the identity waits
+    /// here for a fresh listing (and that first outcome with it, shown only
+    /// if no listing comes). The flag stays set until the final outcome, so a
+    /// second `Unsupported` is final.
+    bool keyRetryUsed = false;
+    std::optional<QByteArray> heldKeyActivation;
+    std::optional<LibreSCRS::AgentClient::PinResult> heldKeyResult;
 
     void failRead(const QString& message, LibreSCRS::AgentClient::ErrorCode code);
 

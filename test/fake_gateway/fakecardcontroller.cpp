@@ -44,6 +44,22 @@ bool FakeCardController::preReadUnlockRequired() const
     return scriptedUnlockRequired;
 }
 
+std::optional<QList<LibreSCRS::AgentClient::KeyInfo>> FakeCardController::keys() const
+{
+    return scriptedKeys;
+}
+
+void FakeCardController::setKeys(std::optional<QList<LibreSCRS::AgentClient::KeyInfo>> keys)
+{
+    scriptedKeys = std::move(keys);
+    Q_EMIT keysChanged();
+}
+
+void FakeCardController::announceCredentials(const LibreSCRS::AgentClient::CredentialList& credentials)
+{
+    Q_EMIT credentialsReady(credentials);
+}
+
 void FakeCardController::startRead()
 {
     callLog << QStringLiteral("startRead");
@@ -99,6 +115,13 @@ void FakeCardController::managePin(const QString& pinId, LibreSCRS::AgentClient:
     Q_UNUSED(verb)
     Q_UNUSED(options)
     callLog << QStringLiteral("managePin:%1").arg(pinId);
+    replayPinPhases();
+    Q_EMIT pinResultReady(scriptedPinResult);
+}
+
+void FakeCardController::activateSigningKey(const QByteArray& keyIdentity)
+{
+    callLog << QStringLiteral("activateSigningKey:%1").arg(QString::fromLatin1(keyIdentity.toHex()));
     replayPinPhases();
     Q_EMIT pinResultReady(scriptedPinResult);
 }

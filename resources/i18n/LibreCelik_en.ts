@@ -593,6 +593,18 @@
         <source>Also activate the signing key</source>
         <translation>Also activate the signing key</translation>
     </message>
+    <message id="lc-pin-activate-named-key-check">
+        <source>Also activate the key “%1”</source>
+        <translation>Also activate the key “%1”</translation>
+    </message>
+    <message id="lc-pin-verb-activate-key">
+        <source>Activate the key “%1”</source>
+        <translation>Activate the key “%1”</translation>
+    </message>
+    <message id="lc-pin-verb-activate-signing-key">
+        <source>Activate the signing key</source>
+        <translation>Activate the signing key</translation>
+    </message>
     <message id="lc-pin-guidance-blocked-issuer">
         <source>Unblocking is done by the issuer.</source>
         <translation>Unblocking is done by the issuer.</translation>
@@ -2174,6 +2186,10 @@
         <source>Private key</source>
         <translation>Private key</translation>
     </message>
+    <message id="lc-token-key-mismatch">
+        <source>View only — does not match the key on the card</source>
+        <translation>View only — does not match the key on the card</translation>
+    </message>
     <message id="lc-token-ku-digital-signature">
         <source>Digital Signature</source>
         <translation>Digital Signature</translation>
@@ -2483,6 +2499,10 @@
     <message id="lc-agent-error-entry-expired">
         <source>The entry window closed before a code was entered. Try again.</source>
         <translation>The entry window closed before a code was entered. Try again.</translation>
+    </message>
+    <message id="lc-agent-error-key-not-active">
+        <source>The key cannot be used until a step that this software does not offer for it has been completed.</source>
+        <translation>The key cannot be used until a step that this software does not offer for it has been completed.</translation>
     </message>
     <message id="lc-agent-error-artifact-write">
         <source>The document was signed, but the signed file could not be written to the output folder.</source>

@@ -72,6 +72,10 @@ using LibreSCRS::AgentClient::OperationPhase;
         return qtTrId("lc-agent-error-invalid-document");
     case ErrorCode::EntryExpired:
         return qtTrId("lc-agent-error-entry-expired");
+    case ErrorCode::KeyNotActive:
+        // The translation of the client library's own sentence for this code,
+        // and no more specific: the agent cannot say which step is missing.
+        return qtTrId("lc-agent-error-key-not-active");
     case ErrorCode::None:
     default:
         return qtTrId("lc-agent-error-generic");

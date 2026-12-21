@@ -46,6 +46,8 @@ set(PROJECT_SOURCES
         agent/fieldmerge.h
         agent/fieldmerge.cpp
         agent/optionalsections.h
+        agent/pinkeys.h
+        agent/pinkeys.cpp
         agent/agentstatewidget.h
         agent/agentstatewidget.cpp
         agent/agentbootstrap.h

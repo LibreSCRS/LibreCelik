@@ -5,6 +5,8 @@
 
 #include "qstring_printto.h"
 
+#include <LibreSCRS/AgentClient/FailureCopy.h>
+
 #include <QCoreApplication>
 #include <QString>
 #include <QTranslator>
@@ -79,6 +81,27 @@ TEST(ErrorText, UnknownFutureCodeYieldsGenericNotEmpty)
 {
     EXPECT_FALSE(librecelik::agent::errorText(static_cast<ErrorCode>(9999), CallError::None, {}, {}).isEmpty());
 }
+// A key the card will not use until a step this software does not offer has
+// been taken: the client library words that one sentence for every client, and
+// LC's own copy is its translation — in the source language, the very same
+// sentence, not the generic line and not a more specific claim of its own.
+TEST(ErrorText, KeyNotActiveHasItsOwnSentence)
+{
+    ASSERT_NE(QCoreApplication::instance(), nullptr);
+    QTranslator english;
+    const QString qmDir = QStringLiteral(LIBRECELIK_TRANSLATIONS_DIR_DEFAULT);
+    ASSERT_TRUE(english.load(QStringLiteral("LibreCelik_en"), qmDir))
+        << "failed to load LibreCelik_en.qm from " << qmDir.toStdString();
+    ASSERT_TRUE(QCoreApplication::installTranslator(&english));
+    const QString text = librecelik::agent::errorText(ErrorCode::KeyNotActive, CallError::None, {}, {});
+    const QString generic = librecelik::agent::errorText(ErrorCode::None, CallError::None, {}, {});
+    QCoreApplication::removeTranslator(&english);
+
+    ASSERT_FALSE(errorCodeSentence(ErrorCode::KeyNotActive).isEmpty());
+    EXPECT_EQ(text, errorCodeSentence(ErrorCode::KeyNotActive));
+    EXPECT_NE(text, generic);
+}
+
 TEST(PhaseText, EveryEnumeratorIncludingCreatedHasText)
 {
     // Created (=0) is a REAL pre-first-report value, not a sentinel; a

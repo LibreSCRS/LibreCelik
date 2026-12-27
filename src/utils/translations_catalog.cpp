@@ -379,6 +379,19 @@ QT_WARNING_DISABLE_GCC("-Wunused-value")
     //% "Unknown"
     QT_TRID_NOOP("lc-cert-algorithm-unknown");
 
+    // A certificate in a list to choose from: what it is for, then who issued
+    // it and until when it is valid.
+    //% "Qualified electronic signature"
+    QT_TRID_NOOP("lc-cert-purpose-qualified-signature");
+    //% "Signature"
+    QT_TRID_NOOP("lc-cert-purpose-signature");
+    //% "Authentication"
+    QT_TRID_NOOP("lc-cert-purpose-authentication");
+    //% "issuer: %1"
+    QT_TRID_NOOP("lc-cert-row-issuer");
+    //% "valid until %1"
+    QT_TRID_NOOP("lc-cert-row-valid-until");
+
     // Certificate security-status tokens. The vocabulary is the agent's and
     // grows independently of this build; a token named here renders LC's copy,
     // any other one is displayed verbatim.

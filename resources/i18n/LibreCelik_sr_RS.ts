@@ -433,6 +433,26 @@
         <source>Unknown</source>
         <translation>Непознато</translation>
     </message>
+    <message id="lc-cert-purpose-qualified-signature">
+        <source>Qualified electronic signature</source>
+        <translation>Квалификовани електронски потпис</translation>
+    </message>
+    <message id="lc-cert-purpose-signature">
+        <source>Signature</source>
+        <translation>Потпис</translation>
+    </message>
+    <message id="lc-cert-purpose-authentication">
+        <source>Authentication</source>
+        <translation>Аутентификација</translation>
+    </message>
+    <message id="lc-cert-row-issuer">
+        <source>issuer: %1</source>
+        <translation>издавалац: %1</translation>
+    </message>
+    <message id="lc-cert-row-valid-until">
+        <source>valid until %1</source>
+        <translation>важи до %1</translation>
+    </message>
     <message id="lc-cert-status-trusted">
         <source>Trusted</source>
         <translation>Поуздан</translation>

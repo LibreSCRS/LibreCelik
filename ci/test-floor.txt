@@ -25,7 +25,7 @@ SigningWizardFakeTests 11
 SingleInstanceTests 2
 SlotLabelFormatterTests 5
 StringUtilsTests 7
-TokenSectionTests 11
+TokenSectionTests 13
 eidwidget_test 4
 emrtdwidget_annex_test 24
 i18n_audit.py 1

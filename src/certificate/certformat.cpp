@@ -3,6 +3,8 @@
 
 #include "certformat.h"
 
+#include <LibreSCRS/AgentClient/Types.h>
+
 #include <QDateTime>
 #include <QStringList>
 #include <QTimeZone>
@@ -114,6 +116,37 @@ QString keyUsageToStringEndEntity(quint32 keyUsageBits)
     // CA / EncipherOnly / DecipherOnly bits are intentionally not surfaced
     // here. The certificate viewer dialog shows the complete list.
     return renderKeyUsage(keyUsageBits, kEndEntityBitCount);
+}
+
+QString formatDate(const QDateTime& tp)
+{
+    if (!tp.isValid())
+        return {};
+    return tp.toTimeZone(QTimeZone::UTC).toString(QStringLiteral("dd.MM.yyyy"));
+}
+
+QString certificatePurpose(const LibreSCRS::AgentClient::CertificateInfo& cert)
+{
+    constexpr quint32 digitalSignature = 1u << 0;
+    constexpr quint32 nonRepudiation = 1u << 1;
+    if (cert.qualifiedESignature.value_or(false))
+        return qtTrId("lc-cert-purpose-qualified-signature");
+    if ((cert.keyUsageBits & nonRepudiation) != 0)
+        return qtTrId("lc-cert-purpose-signature");
+    if ((cert.keyUsageBits & digitalSignature) != 0)
+        return qtTrId("lc-cert-purpose-authentication");
+    return {};
+}
+
+QString certificateRowText(const LibreSCRS::AgentClient::CertificateInfo& cert)
+{
+    QStringList parts{cert.subject.isEmpty() ? cert.id : cert.subject, certificatePurpose(cert)};
+    if (!cert.issuer.isEmpty())
+        parts << qtTrId("lc-cert-row-issuer").arg(cert.issuer);
+    if (cert.notAfter.isValid())
+        parts << qtTrId("lc-cert-row-valid-until").arg(formatDate(cert.notAfter));
+    parts.removeAll(QString());
+    return parts.join(QStringLiteral(" — "));
 }
 
 QString extendedKeyUsageLabel(const QString& dottedOid)

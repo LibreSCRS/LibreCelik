@@ -44,12 +44,6 @@ using LibreSCRS::AgentClient::TrustStatus;
 /// look-up beats mirroring half a dozen members into item data roles.
 constexpr int CredentialIndexRole = Qt::UserRole;
 
-/// Compact validity date — the format the token summary has always used.
-[[nodiscard]] QString formatValidityDate(const QDateTime& moment)
-{
-    return moment.isValid() ? moment.toUTC().toString(QStringLiteral("dd.MM.yyyy")) : QString();
-}
-
 /// One-line description of the key a certificate carries:
 /// `"<algorithm> <bits>-bit"`, with the curve appended in parentheses when the
 /// certificate names one — the shape this summary has always shown. Built from
@@ -342,8 +336,8 @@ void TokenSection::setCertificates(const QList<LibreSCRS::AgentClient::Certifica
         // to the certificate viewer, which shows the complete list.
         addRow(qtTrId("lc-token-key-usage"), librecelik::certformat::keyUsageToStringEndEntity(cert.keyUsageBits));
 
-        const QString validFrom = formatValidityDate(cert.notBefore);
-        const QString validTo = formatValidityDate(cert.notAfter);
+        const QString validFrom = librecelik::certformat::formatDate(cert.notBefore);
+        const QString validTo = librecelik::certformat::formatDate(cert.notAfter);
         QString validity;
         if (!validFrom.isEmpty() && !validTo.isEmpty())
             validity = validFrom + " – " + validTo;
@@ -434,17 +428,20 @@ void TokenSection::onContextMenu(const QPoint& pos)
         QTreeWidgetItem* certItem = isCertItem ? item : item->parent();
         int certIndex = tokenCertsItem->indexOfChild(certItem);
         if (certIndex >= 0 && certIndex < static_cast<int>(certificateList.size())) {
+            // By value, the card with it: a refresh while the menu is open
+            // replaces the list, and the menu must keep to what it was opened
+            // over.
+            const CertificateInfo cert = certificateList.at(certIndex);
             QAction* viewAction =
                 menu->addAction(qtTrId("lc-eid-menu-view-cert")); // i18n-audit: ignore D2, transient context-menu —
                                                                   // qtTrId evaluated per right-click; menu discarded
                                                                   // on close
-            connect(viewAction, &QAction::triggered, this,
-                    [this, certIndex]() { emit certificateDetailsRequested(certificateList.at(certIndex)); });
+            connect(viewAction, &QAction::triggered, this, [this, cert]() { emit certificateDetailsRequested(cert); });
 
-            if (certificateList.at(certIndex).signingCapable) {
+            if (cert.signingCapable) {
                 QAction* signAction = menu->addAction(qtTrId("lc-sign-with-cert"));
                 connect(signAction, &QAction::triggered, this,
-                        [this, certIndex]() { emit signRequested(certificateList.at(certIndex), cardId); });
+                        [this, cert, card = cardId]() { emit signRequested(cert, card); });
             }
         }
     }
@@ -504,9 +501,10 @@ void TokenSection::showCertificateDropdown()
     auto* menu = new QMenu(this);
     menu->setAttribute(Qt::WA_DeleteOnClose);
     for (const auto& cert : certs) {
-        QString text = cert.subject.isEmpty() ? cert.id : cert.subject;
-        QAction* action = menu->addAction(text);
-        connect(action, &QAction::triggered, this, [this, cert]() { emit signRequested(cert, cardId); });
+        // Doubled, or the menu takes an "&" in a name for a shortcut mark.
+        QString text = librecelik::certformat::certificateRowText(cert);
+        QAction* action = menu->addAction(text.replace(QLatin1Char('&'), QStringLiteral("&&")));
+        connect(action, &QAction::triggered, this, [this, cert, card = cardId]() { emit signRequested(cert, card); });
     }
     QSize menuSize = menu->sizeHint();
     QPoint pos = signBtn->mapToGlobal(QPoint(signBtn->width() - menuSize.width(), signBtn->height()));

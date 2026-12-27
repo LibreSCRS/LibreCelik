@@ -433,6 +433,26 @@
         <source>Unknown</source>
         <translation>Nepoznato</translation>
     </message>
+    <message id="lc-cert-purpose-qualified-signature">
+        <source>Qualified electronic signature</source>
+        <translation>Kvalifikovani elektronski potpis</translation>
+    </message>
+    <message id="lc-cert-purpose-signature">
+        <source>Signature</source>
+        <translation>Potpis</translation>
+    </message>
+    <message id="lc-cert-purpose-authentication">
+        <source>Authentication</source>
+        <translation>Autentifikacija</translation>
+    </message>
+    <message id="lc-cert-row-issuer">
+        <source>issuer: %1</source>
+        <translation>izdavalac: %1</translation>
+    </message>
+    <message id="lc-cert-row-valid-until">
+        <source>valid until %1</source>
+        <translation>važi do %1</translation>
+    </message>
     <message id="lc-cert-status-trusted">
         <source>Trusted</source>
         <translation>Pouzdan</translation>

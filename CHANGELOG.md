@@ -28,6 +28,10 @@ LibreCelik versioning follows [Semantic Versioning](https://semver.org/).
   PIN already in use gets its own "Activate the key" button in the PIN dialog
   (reached from the PIN's menu even when the PIN cannot be changed). A key the
   card says only its issuer can activate shows that guidance instead.
+- With several signing certificates on a card, each row of the Sign menu says
+  what the certificate is for (qualified electronic signature, signature or
+  authentication), who issued it and until when it is valid, so two
+  certificates in the same name can be told apart.
 - A certificate that does not match the key on the card is marked "View only"
   and offers no signing.
 - The error "the key cannot be used until a step that this software does not
@@ -35,6 +39,8 @@ LibreCelik versioning follows [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- The right-click menu of a certificate opens and signs with the certificate it
+  was opened over, even when the card is read again while the menu is open.
 - A card that the agent is still recognising shows "Reading card" on its own
   page instead of being called unrecognised; it is judged once, when the agent
   has recognised it, and a refresh brings it along if that moment was missed.

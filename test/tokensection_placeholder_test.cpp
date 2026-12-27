@@ -8,12 +8,16 @@
 #include <LibreSCRS/AgentClient/CredentialTypes.h>
 #include <LibreSCRS/AgentClient/Types.h>
 
+#include <QAction>
 #include <QApplication>
+#include <QDateTime>
 #include <QLabel>
 #include <QLineEdit>
 #include <QMenu>
 #include <QSet>
 #include <QStringList>
+#include <QTimeZone>
+#include <QToolButton>
 #include <QTranslator>
 #include <QTreeWidget>
 #include <QTreeWidgetItem>
@@ -497,6 +501,142 @@ TEST_F(TokenSectionPlaceholderTest, APinWhoseKeyIsOnOfferHasAMenuEntryEvenIfItCa
     ts.setKeys(std::nullopt);
     menu = contextMenuTextsForTest(ts, tree->topLevelItem(1)->child(0));
     EXPECT_TRUE(menu.isEmpty()) << menu.join(QLatin1Char('|')).toStdString();
+}
+
+/// The menu @p open puts up on @p section, still open.
+template <typename Open>
+[[nodiscard]] QMenu* openedMenuForTest(TokenSection& section, Open open)
+{
+    section.resize(800, 600);
+    section.show();
+    QApplication::processEvents();
+    const QList<QMenu*> before = section.findChildren<QMenu*>();
+    open();
+    for (QMenu* menu : section.findChildren<QMenu*>()) {
+        if (!before.contains(menu))
+            return menu;
+    }
+    return nullptr;
+}
+
+[[nodiscard]] QAction* actionForTest(const QMenu* menu, const QString& text)
+{
+    for (QAction* action : menu->actions()) {
+        if (action->text() == text)
+            return action;
+    }
+    return nullptr;
+}
+
+[[nodiscard]] LibreSCRS::AgentClient::CertificateInfo signingCertForTest(const QString& id, const QString& subject)
+{
+    LibreSCRS::AgentClient::CertificateInfo cert;
+    cert.id = id;
+    cert.subject = subject;
+    cert.issuer = QStringLiteral("Test CA");
+    cert.notAfter = QDateTime(QDate(2030, 12, 31), QTime(12, 0), QTimeZone::UTC);
+    cert.signingCapable = true;
+    return cert;
+}
+
+// The menu acts on the certificate it was opened over. A refresh while it is
+// open replaces the list under it: neither a different certificate at that
+// position nor a shorter list may change what is signed with or shown.
+TEST_F(TokenSectionPlaceholderTest, TheContextMenuKeepsTheCertificateItWasOpenedOver)
+{
+    using LibreSCRS::AgentClient::CertificateInfo;
+    TokenSection ts;
+    ts.setCardId(QStringLiteral("card-1"));
+    CertificateInfo signedWith;
+    CertificateInfo viewed;
+    QString signedOn;
+    QObject::connect(&ts, &TokenSection::signRequested, &ts, [&](const CertificateInfo& cert, const QString& card) {
+        signedWith = cert;
+        signedOn = card;
+    });
+    QObject::connect(&ts, &TokenSection::certificateDetailsRequested, &ts,
+                     [&](const CertificateInfo& cert) { viewed = cert; });
+
+    const CertificateInfo first = signingCertForTest(QStringLiteral("cert-1"), QStringLiteral("Ana"));
+    const CertificateInfo second = signingCertForTest(QStringLiteral("cert-2"), QStringLiteral("Vera"));
+    ts.setCertificates({first, second});
+    auto* tree = ts.findChild<QTreeWidget*>();
+    ASSERT_NE(tree, nullptr);
+    QMenu* menu = openedMenuForTest(ts, [&] {
+        Q_EMIT tree->customContextMenuRequested(tree->visualItemRect(tree->topLevelItem(0)->child(0)).center());
+    });
+    ASSERT_NE(menu, nullptr);
+    QAction* sign = actionForTest(menu, qtTrId("lc-sign-with-cert"));
+    QAction* view = actionForTest(menu, qtTrId("lc-eid-menu-view-cert"));
+    ASSERT_NE(sign, nullptr);
+    ASSERT_NE(view, nullptr);
+
+    ts.setCertificates({second});
+    ts.setCardId(QStringLiteral("card-2"));
+    sign->trigger();
+    view->trigger();
+    EXPECT_EQ(signedWith.id, QStringLiteral("cert-1"));
+    EXPECT_EQ(signedOn, QStringLiteral("card-1"));
+    EXPECT_EQ(viewed.id, QStringLiteral("cert-1"));
+    delete menu;
+}
+
+// Several signing certificates: each row of the Sign menu says whose the
+// certificate is, what it is for, who issued it and until when it is valid.
+TEST_F(TokenSectionPlaceholderTest, TheSignMenuDescribesEveryCertificate)
+{
+    using LibreSCRS::AgentClient::CertificateInfo;
+    CertificateInfo qualified = signingCertForTest(QStringLiteral("cert-q"), QStringLiteral("Ana & Sons"));
+    qualified.keyUsageBits = 0b11;
+    qualified.qualifiedESignature = true;
+    CertificateInfo signing = signingCertForTest(QStringLiteral("cert-s"), QStringLiteral("Ana"));
+    signing.keyUsageBits = 0b11;
+    signing.qualifiedESignature = false;
+    // Not known (an older agent) reads as the key usage says, never as "not
+    // qualified".
+    CertificateInfo older = signing;
+    older.id = QStringLiteral("cert-o");
+    older.qualifiedESignature.reset();
+    CertificateInfo authentication = signingCertForTest(QStringLiteral("cert-a"), QStringLiteral("Ana"));
+    authentication.keyUsageBits = 0b1;
+    authentication.qualifiedESignature = false;
+    // What the agent does not say is left out, not shown as a blank.
+    CertificateInfo bare;
+    bare.id = QStringLiteral("cert-b");
+    bare.signingCapable = true;
+
+    TokenSection ts;
+    QStringList picked;
+    QObject::connect(&ts, &TokenSection::signRequested, &ts,
+                     [&](const CertificateInfo& cert, const QString&) { picked << cert.id; });
+    ts.setCertificates({qualified, signing, older, authentication, bare});
+    QToolButton* button = nullptr;
+    for (QToolButton* candidate : ts.findChildren<QToolButton*>()) {
+        if (candidate->toolTip() == qtTrId("lc-sign-button"))
+            button = candidate;
+    }
+    ASSERT_NE(button, nullptr);
+    QMenu* menu = openedMenuForTest(ts, [&] { button->click(); });
+    ASSERT_NE(menu, nullptr);
+    QStringList texts;
+    for (const QAction* action : menu->actions())
+        texts << action->text();
+    EXPECT_EQ(texts, (QStringList{
+                         // "&&" is how a menu shows one "&".
+                         QStringLiteral("Ana && Sons — Qualified electronic signature — issuer: Test CA — "
+                                        "valid until 31.12.2030"),
+                         QStringLiteral("Ana — Signature — issuer: Test CA — valid until 31.12.2030"),
+                         QStringLiteral("Ana — Signature — issuer: Test CA — valid until 31.12.2030"),
+                         QStringLiteral("Ana — Authentication — issuer: Test CA — valid until 31.12.2030"),
+                         QStringLiteral("cert-b"),
+                     }))
+        << texts.join(QLatin1Char('\n')).toStdString();
+    EXPECT_TRUE(picked.isEmpty()) << "nothing is chosen before the user chooses";
+
+    // Two rows that read the same are still two certificates.
+    menu->actions().at(2)->trigger();
+    EXPECT_EQ(picked, QStringList{QStringLiteral("cert-o")});
+    delete menu;
 }
 
 } // namespace

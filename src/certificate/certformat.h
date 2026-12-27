@@ -8,6 +8,10 @@
 
 class QDateTime;
 
+namespace LibreSCRS::AgentClient {
+struct CertificateInfo;
+}
+
 /// @file
 /// @brief Presentation helpers for certificate data the agent already parsed.
 ///
@@ -43,6 +47,23 @@ namespace librecelik::certformat {
 /// summary (CA / EncipherOnly / DecipherOnly bits intentionally suppressed
 /// — that section focuses on end-entity capability).
 [[nodiscard]] QString keyUsageToStringEndEntity(quint32 keyUsageBits);
+
+/// UTC date used where a certificate's validity is summarised (`dd.MM.yyyy`).
+/// Empty for an invalid instant.
+[[nodiscard]] QString formatDate(const QDateTime& tp);
+
+/// What @p cert is FOR, localised: a qualified electronic signature, a
+/// signature, or authentication. The KeyUsage bits decide between the last two
+/// (nonRepudiation marks a signing certificate; digitalSignature is set on
+/// authentication certificates too), and also when it is not known whether the
+/// certificate is qualified — the unknown is never shown as "not qualified".
+/// Empty when neither bit is set.
+[[nodiscard]] QString certificatePurpose(const LibreSCRS::AgentClient::CertificateInfo& cert);
+
+/// One row of a certificate choice: name, purpose, issuer and expiry date, in
+/// that order; a part the agent gave nothing for is left out. Two certificates
+/// may read the same, so a choice is never looked up by this text.
+[[nodiscard]] QString certificateRowText(const LibreSCRS::AgentClient::CertificateInfo& cert);
 
 /// Human label for one ExtendedKeyUsage OID in dotted-decimal form.
 ///

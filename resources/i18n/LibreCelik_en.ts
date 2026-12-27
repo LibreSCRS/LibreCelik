@@ -433,6 +433,26 @@
         <source>Unknown</source>
         <translation>Unknown</translation>
     </message>
+    <message id="lc-cert-purpose-qualified-signature">
+        <source>Qualified electronic signature</source>
+        <translation>Qualified electronic signature</translation>
+    </message>
+    <message id="lc-cert-purpose-signature">
+        <source>Signature</source>
+        <translation>Signature</translation>
+    </message>
+    <message id="lc-cert-purpose-authentication">
+        <source>Authentication</source>
+        <translation>Authentication</translation>
+    </message>
+    <message id="lc-cert-row-issuer">
+        <source>issuer: %1</source>
+        <translation>issuer: %1</translation>
+    </message>
+    <message id="lc-cert-row-valid-until">
+        <source>valid until %1</source>
+        <translation>valid until %1</translation>
+    </message>
     <message id="lc-cert-status-trusted">
         <source>Trusted</source>
         <translation>Trusted</translation>

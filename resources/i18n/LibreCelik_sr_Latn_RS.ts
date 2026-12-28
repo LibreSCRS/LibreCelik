@@ -2491,8 +2491,8 @@
         <translation>Sertifikat za potpisivanje je istekao.</translation>
     </message>
     <message id="lc-agent-error-chain-incomplete">
-        <source>The certificate chain could not be completed.</source>
-        <translation>Lanac sertifikata nije mogao da se upotpuni.</translation>
+        <source>The document was not signed: the issuer of the signing certificate was not found in the Trusted Lists that could be loaded. Check the internet connection and the Trusted Lists in the settings, then try again, or choose level B-T.</source>
+        <translation>Dokument nije potpisan: izdavalac sertifikata za potpisivanje nije pronađen u listama poverenja koje su mogle da se učitaju. Proverite vezu sa internetom i liste poverenja u podešavanjima, pa pokušajte ponovo, ili izaberite nivo B-T.</translation>
     </message>
     <message id="lc-agent-error-tsa-unreachable">
         <source>The timestamp authority is unreachable.</source>
@@ -2525,6 +2525,14 @@
     <message id="lc-agent-error-key-not-active">
         <source>The key cannot be used until a step that this software does not offer for it has been completed.</source>
         <translation>Ključ ne može da se koristi dok se ne završi korak koji ovaj softver za njega ne nudi.</translation>
+    </message>
+    <message id="lc-agent-error-revocation-unavailable">
+        <source>The document was not signed: the signing certificate could not be confirmed as valid. It may be revoked, or its status is not available right now. Check the internet connection and try again; if it keeps happening, contact the certificate&apos;s issuer.</source>
+        <translation>Dokument nije potpisan: nije moglo da se potvrdi da sertifikat za potpisivanje važi. Možda je opozvan, ili njegov status trenutno nije dostupan. Proverite vezu sa internetom i pokušajte ponovo; ako se ponovi, obratite se izdavaocu sertifikata.</translation>
+    </message>
+    <message id="lc-agent-error-tsa-revocation-unavailable">
+        <source>The document was not signed: the certificate of the timestamp server (TSA) could not be confirmed as valid. Choose level B-T or another TSA server.</source>
+        <translation>Dokument nije potpisan: nije moglo da se potvrdi da sertifikat servera za vremenski žig (TSA) važi. Izaberite nivo B-T ili drugi TSA server.</translation>
     </message>
     <message id="lc-agent-error-artifact-write">
         <source>The document was signed, but the signed file could not be written to the output folder.</source>

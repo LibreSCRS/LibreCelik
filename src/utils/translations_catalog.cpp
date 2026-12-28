@@ -1419,7 +1419,9 @@ QT_WARNING_DISABLE_GCC("-Wunused-value")
     QT_TRID_NOOP("lc-agent-error-key-ambiguous");
     //% "The signing certificate has expired."
     QT_TRID_NOOP("lc-agent-error-cert-expired-blocked");
-    //% "The certificate chain could not be completed."
+    //% "The document was not signed: the issuer of the signing certificate was not found in the Trusted Lists that "
+    //% "could be loaded. Check the internet connection and the Trusted Lists in the settings, then try again, or "
+    //% "choose level B-T."
     QT_TRID_NOOP("lc-agent-error-chain-incomplete");
     //% "The timestamp authority is unreachable."
     QT_TRID_NOOP("lc-agent-error-tsa-unreachable");
@@ -1436,6 +1438,15 @@ QT_WARNING_DISABLE_GCC("-Wunused-value")
     QT_TRID_NOOP("lc-agent-error-entry-expired");
     //% "The key cannot be used until a step that this software does not offer for it has been completed."
     QT_TRID_NOOP("lc-agent-error-key-not-active");
+    // This and the next also cover a status nobody could obtain: a translation
+    // must not claim a revocation.
+    //% "The document was not signed: the signing certificate could not be confirmed as valid. "
+    //% "It may be revoked, or its status is not available right now. "
+    //% "Check the internet connection and try again; if it keeps happening, contact the certificate's issuer."
+    QT_TRID_NOOP("lc-agent-error-revocation-unavailable");
+    //% "The document was not signed: the certificate of the timestamp server (TSA) could not be confirmed as valid. "
+    //% "Choose level B-T or another TSA server."
+    QT_TRID_NOOP("lc-agent-error-tsa-revocation-unavailable");
     //% "The credential window helper is out of date. Restart your session."
     QT_TRID_NOOP("lc-agent-error-helper-too-old");
     //% "The document was signed, but the signed file could not be written to the output folder."

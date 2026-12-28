@@ -36,6 +36,11 @@ LibreCelik versioning follows [Semantic Versioning](https://semver.org/).
   and offers no signing.
 - The error "the key cannot be used until a step that this software does not
   offer for it has been completed" has its own message in every language.
+- A refused B-LT or B-LTA signature says why and what to do, in every language,
+  instead of "The signing engine reported an error": the certificate's issuer
+  is not in the Trusted Lists that could be loaded, the signing certificate
+  could not be confirmed as valid, or the timestamp server's certificate could
+  not be.
 
 ### Fixed
 

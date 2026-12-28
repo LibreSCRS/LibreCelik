@@ -102,6 +102,25 @@ TEST(ErrorText, KeyNotActiveHasItsOwnSentence)
     EXPECT_NE(text, generic);
 }
 
+// A refused long-term signature: in the source language the sentences are the
+// client library's own, so LC and the other clients say the same.
+TEST(ErrorText, LongTermRefusalsUseTheSharedSentences)
+{
+    ASSERT_NE(QCoreApplication::instance(), nullptr);
+    QTranslator english;
+    const QString qmDir = QStringLiteral(LIBRECELIK_TRANSLATIONS_DIR_DEFAULT);
+    ASSERT_TRUE(english.load(QStringLiteral("LibreCelik_en"), qmDir))
+        << "failed to load LibreCelik_en.qm from " << qmDir.toStdString();
+    ASSERT_TRUE(QCoreApplication::installTranslator(&english));
+    for (const ErrorCode code :
+         {ErrorCode::ChainIncomplete, ErrorCode::RevocationUnavailable, ErrorCode::TsaRevocationUnavailable}) {
+        const QString shared = errorCodeSentence(code);
+        EXPECT_FALSE(shared.isEmpty()) << static_cast<int>(code);
+        EXPECT_EQ(librecelik::agent::errorText(code, CallError::None, {}, {}), shared);
+    }
+    QCoreApplication::removeTranslator(&english);
+}
+
 TEST(PhaseText, EveryEnumeratorIncludingCreatedHasText)
 {
     // Created (=0) is a REAL pre-first-report value, not a sentinel; a
@@ -181,6 +200,27 @@ TEST_F(ErrorTextSerbian, NamedCodeRendersSerbianRatherThanTheAgentsEnglishProse)
 
     EXPECT_NE(text, prose) << "the agent's English prose reached a Serbian session";
     EXPECT_TRUE(hasCyrillic(text)) << "rendered \"" << text.toStdString() << "\", which is not the Serbian copy";
+}
+
+// The agent's line for a refused long-term signature is the shared sentence in
+// English. A Serbian user reads the translation alone, not both. The advice
+// names the level and the server as the signing page does.
+TEST_F(ErrorTextSerbian, LongTermRefusalsAreReadInSerbianAlone)
+{
+    for (const ErrorCode code :
+         {ErrorCode::ChainIncomplete, ErrorCode::RevocationUnavailable, ErrorCode::TsaRevocationUnavailable}) {
+        const QString text = librecelik::agent::errorText(code, CallError::None, QStringLiteral("op.sign_failed"),
+                                                          errorCodeSentence(code));
+        EXPECT_TRUE(hasCyrillic(text)) << text.toStdString();
+        EXPECT_FALSE(text.contains(QLatin1Char('\n'))) << text.toStdString();
+        EXPECT_NE(text, librecelik::agent::errorText(ErrorCode::SigningEngineError, CallError::None, {}, {}));
+    }
+    const QString service = librecelik::agent::errorText(ErrorCode::TsaRevocationUnavailable, CallError::None, {}, {});
+    EXPECT_TRUE(service.contains(QStringLiteral("B-T"))) << service.toStdString();
+    EXPECT_TRUE(service.contains(QStringLiteral("TSA сервер"))) << service.toStdString();
+    // A list that could not be fetched is a reason too, and a retry helps then.
+    const QString issuer = librecelik::agent::errorText(ErrorCode::ChainIncomplete, CallError::None, {}, {});
+    EXPECT_TRUE(issuer.contains(QStringLiteral("интернет"))) << issuer.toStdString();
 }
 
 // One code covers many distinct failures on the signing and reader classes,

@@ -2489,8 +2489,8 @@
         <translation>The signing certificate has expired.</translation>
     </message>
     <message id="lc-agent-error-chain-incomplete">
-        <source>The certificate chain could not be completed.</source>
-        <translation>The certificate chain could not be completed.</translation>
+        <source>The document was not signed: the issuer of the signing certificate was not found in the Trusted Lists that could be loaded. Check the internet connection and the Trusted Lists in the settings, then try again, or choose level B-T.</source>
+        <translation>The document was not signed: the issuer of the signing certificate was not found in the Trusted Lists that could be loaded. Check the internet connection and the Trusted Lists in the settings, then try again, or choose level B-T.</translation>
     </message>
     <message id="lc-agent-error-tsa-unreachable">
         <source>The timestamp authority is unreachable.</source>
@@ -2523,6 +2523,14 @@
     <message id="lc-agent-error-key-not-active">
         <source>The key cannot be used until a step that this software does not offer for it has been completed.</source>
         <translation>The key cannot be used until a step that this software does not offer for it has been completed.</translation>
+    </message>
+    <message id="lc-agent-error-revocation-unavailable">
+        <source>The document was not signed: the signing certificate could not be confirmed as valid. It may be revoked, or its status is not available right now. Check the internet connection and try again; if it keeps happening, contact the certificate&apos;s issuer.</source>
+        <translation>The document was not signed: the signing certificate could not be confirmed as valid. It may be revoked, or its status is not available right now. Check the internet connection and try again; if it keeps happening, contact the certificate&apos;s issuer.</translation>
+    </message>
+    <message id="lc-agent-error-tsa-revocation-unavailable">
+        <source>The document was not signed: the certificate of the timestamp server (TSA) could not be confirmed as valid. Choose level B-T or another TSA server.</source>
+        <translation>The document was not signed: the certificate of the timestamp server (TSA) could not be confirmed as valid. Choose level B-T or another TSA server.</translation>
     </message>
     <message id="lc-agent-error-artifact-write">
         <source>The document was signed, but the signed file could not be written to the output folder.</source>

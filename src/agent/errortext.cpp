@@ -76,6 +76,10 @@ using LibreSCRS::AgentClient::OperationPhase;
         // The translation of the client library's own sentence for this code,
         // and no more specific: the agent cannot say which step is missing.
         return qtTrId("lc-agent-error-key-not-active");
+    case ErrorCode::RevocationUnavailable:
+        return qtTrId("lc-agent-error-revocation-unavailable");
+    case ErrorCode::TsaRevocationUnavailable:
+        return qtTrId("lc-agent-error-tsa-revocation-unavailable");
     case ErrorCode::None:
     default:
         return qtTrId("lc-agent-error-generic");
